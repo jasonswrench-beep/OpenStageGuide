@@ -50,6 +50,12 @@ a real browser were checked; what is below needs a person.
 
 ## Publishing
 
+- [ ] **The update feed for 1.0.1** (held, 2026-12-01): 1.0.1 is published on GitHub, but the hub's catalog does not offer it yet. Run **Update OpenStage Catalog.bat** (in the OpenStage Hub folder) after your current builds. It shows what
+  changes before it asks for the hub key's password: this Guide to 1.0.1, and, because they are already published, OpenStage Author and OpenStage Studio to 1.0.0. Close the window at the password prompt if you do not want that yet.
+- [x] **1.0.1 is pushed and published** (2026-12-01): it ships `ecf8e39`, the fix for the Low finding of the security re-review (an installed window uses only its own program files and Node). `main` is on GitHub at `e6527f7`, the tag
+  is `v1.0.1` (on that commit, the one the setup was built from), and the release is a plain release, the latest, with the signed setup and its checksum, downloaded again without signing in (same SHA-256, valid timestamped signature).
+  Check for updates on alpha 8, alpha 11 and 1.0.0 says 1.0.1 is out. How it was built and checked is in `shell/README.md`; the release page says what was not checked (the setup not installed, no screen reader). The checks above
+  are still yours, now on 1.0.1.
 - [x] **1.0 is pushed and published** (2026-11-27): your decision was that the work after alpha 11 goes out as release 1.0, not alpha 12. `main` is on GitHub at `0d32abf`, the tag is `v1.0.0` (at `c79174d`,
   the commit the setup was built from), and the release is a plain release, the latest, with the signed setup and its checksum, downloaded again without signing in (same SHA-256, valid timestamped signature).
   Check for updates on alpha 8, 10 and 11 says 1.0.0 is out. How it was built and checked is in `shell/README.md`; its page says what was not checked (not installed, no screen reader, alpha 11's Word files

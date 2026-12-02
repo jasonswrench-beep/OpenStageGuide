@@ -54,6 +54,23 @@ The icons in `src-tauri/icons` are made from the product icon (`public/assets/ri
 
 ## State (2026-11-15)
 
+**Published: v1.0.1** (2026-12-01, a plain release, the latest, with `OpenStage-Guide-1.0.1-Setup.exe` and its `.sha256.txt`; the notes are `docs/release-notes/1.0.1.md`, and `.local/release-v1.0.1/RELEASE-NOTES.md` is that
+page with the files, the SHA-256 and what was checked added; `main` was pushed at `e6527f7` and the lightweight tag `v1.0.1` made on that commit before the build; the tag was pushed after it). It ships `ecf8e39`: an installed window uses only the program
+files and the Node its own setup put beside it, which closes the Low finding (G-1) of the security re-review of 1.0.0. Built from a clean checkout of the tag (a worktree of the repository named `OpenStageGuide-release-build`, beside it; `git status --porcelain` nothing
+before and after, the tag on HEAD) by `BUILD SIGNED GUIDE RELEASE.bat` (on the Desktop, spare copy in `.local`), which runs `npm ci` there and `python -I tools/build_installer.py --sign`: `OpenStage Guide_1.0.1_x64-setup.exe`, kept as
+`.local/release-v1.0.1/OpenStage-Guide-1.0.1-Setup.exe`, 31,070,800 bytes, SHA-256 `a228fc3ae8d1ed297e95e5e65ee2291214530794b8c4af5b9d3f08075b587485`. Its build number, `a3191e3d`, was computed from the unpacked setup's files with
+the program's own snapshot function (which gives 54806263 for the 1.0.0 setup); About itself was not looked at. Checked: 2,250 automatic tests on the bumped tree (2,245 pass; five skipped, all opt-in validators), `cargo test --locked`
+5 of 5, `cargo check --release --locked` with no warnings; `build_installer.py --check` on the setup (7 of our files signed and timestamped by Jason Wrench: the setup, the window, the uninstaller and four installer plugins; Node keeps
+the OpenJS Foundation's signature and the bootstrapper Microsoft's); unpacked with 7-Zip, the 299 program files of `src`, `program` and `public` are identical to the commit, so are the seven scripts, `package.json`, `package-lock.json`,
+`LICENSE` and `NOTICE`, and `release.txt` says `v1.0.1`. No file of `src`, `program`, `public` or `scripts` changed since 1.0.0, so the seven browser checks were not run again. **The fix was tried** on the unpacked, signed windows,
+started with scratch guides and WebView2 folders, and a decoy program folder named by `OPENSTAGE_GUIDE_APP_ROOT`: 1.0.0 ran the decoy; 1.0.1 ignored it, ran its own files and its server came up; a copy of 1.0.1 with `resources\node` removed
+started nothing and logged "the Node carried with the window was not found" (the window shows "OpenStage Guide could not find its own files. Reinstall it."), although a Node was on the path; the name `OPENSTAGE_GUIDE_APP_ROOT` is no
+longer in the window program's text (it is in 1.0.0's). The release was downloaded again without signing in: same size, same SHA-256 and a valid, timestamped signature by Jason Wrench; the update check, run on the real list of
+releases, tells alpha 8, alpha 11 and 1.0.0 that 1.0.1 is out and 1.0.1 that it is the newest. **Not done:** the setup was not installed (only started from unpacked files; the installed 1.0.0 and the build's bare window were
+also started, to look at them); nothing was tried with a screen reader; **the hub's catalog (the update feed) was not updated**: the owner runs `Update OpenStage Catalog.bat` (in the OpenStage Hub folder) after the current builds. Its dry run on 2026-12-01
+showed that it also moves OpenStage Author and OpenStage Studio to 1.0.0 (both already published) and this Guide to 1.0.1. One thing to know when looking at this computer from inside a packaged app (one that Windows runs in its own file isolation): its processes see a stale,
+copied `%LOCALAPPDATA%\OpenStage Guide` (the 14 November build, kept under `AppData\Local\Packages\<the app's package>\LocalCache`), so the installed program has to be looked at from a process Explorer started.
+
 **Published: v1.0.0** (2026-11-27, a plain release, the latest, with `OpenStage-Guide-1.0.0-Setup.exe` and its `.sha256.txt`, and the release notes kept as `.local/release-v1.0.0/RELEASE-NOTES.md`; `main` was
 fast-forwarded to `0d32abf` and pushed with the tag, and the release was downloaded again without signing in: same size, same SHA-256 and a valid, timestamped signature by Jason Wrench; the update check, run on the
 real list of releases, tells alpha 8, alpha 10 and alpha 11 that 1.0.0 is out and 1.0.0 that it is the newest.)
