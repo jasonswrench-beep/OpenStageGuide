@@ -27,11 +27,18 @@ export const PDF_POLL_MS=250;
 /** How long a process that exited with a failure (not code 0) and left no file at all is given before it is called a failure. */
 export const PDF_FAIL_GRACE_MS=30000;
 
-/** Where Edge is on this computer (Windows keeps it with the system's program files), or null. */
-export function findEdge({env=process.env,exists=existsSync}={}){
+/** Where Edge is on this computer (Windows keeps it with the system's program files; a Mac in Applications, the computer's or the person's own), or null. */
+export function findEdge({env=process.env,exists=existsSync,platform=process.platform,home=os.homedir()}={}){
+  if(platform==='darwin'){
+    for(const apps of ['/Applications',path.posix.join(home,'Applications')]){
+      const file=path.posix.join(apps,'Microsoft Edge.app','Contents','MacOS','Microsoft Edge');
+      if(exists(file))return file;
+    }
+    return null;
+  }
   for(const base of [env['ProgramFiles(x86)'],env.ProgramFiles,env.ProgramW6432]){
     if(!base)continue;
-    const file=path.join(base,'Microsoft','Edge','Application','msedge.exe');
+    const file=path.win32.join(base,'Microsoft','Edge','Application','msedge.exe');
     if(exists(file))return file;
   }
   return null;

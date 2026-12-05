@@ -48,11 +48,19 @@ const leftOver=tmp=>fs.readdirSync(tmp).filter(n=>n.startsWith('osg-pdf-'));
 
 test('Edge is found where Windows keeps it, and a computer without it says so',()=>{
   const seen=[];
-  const found=findEdge({env:{'ProgramFiles(x86)':'C:\\PF86',ProgramFiles:'C:\\PF'},exists:f=>{seen.push(f);return f.startsWith('C:\\PF\\');}});
-  assert.equal(found,path.join('C:\\PF','Microsoft','Edge','Application','msedge.exe'));
+  const found=findEdge({platform:'win32',env:{'ProgramFiles(x86)':'C:\\PF86',ProgramFiles:'C:\\PF'},exists:f=>{seen.push(f);return f.startsWith('C:\\PF\\');}});
+  assert.equal(found,path.win32.join('C:\\PF','Microsoft','Edge','Application','msedge.exe'));
   assert.equal(seen.length,2,'the 32-bit program files are tried first, then the others');
-  assert.equal(findEdge({env:{},exists:()=>true}),null,'no folder named, no Edge');
-  assert.equal(findEdge({env:{ProgramFiles:'C:\\PF'},exists:()=>false}),null);
+  assert.equal(findEdge({platform:'win32',env:{},exists:()=>true}),null,'no folder named, no Edge');
+  assert.equal(findEdge({platform:'win32',env:{ProgramFiles:'C:\\PF'},exists:()=>false}),null);
+});
+
+test('on a Mac, Edge is found in Applications, the computer\'s first and then the person\'s own',()=>{
+  const seen=[];
+  const found=findEdge({platform:'darwin',home:'/Users/a',env:{},exists:f=>{seen.push(f);return f.startsWith('/Users/a/');}});
+  assert.equal(found,'/Users/a/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge');
+  assert.deepEqual(seen,['/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',found]);
+  assert.equal(findEdge({platform:'darwin',home:'/Users/a',env:{},exists:()=>false}),null);
 });
 
 test('a PDF is tagged when it is marked and holds a structure tree, and not otherwise',()=>{

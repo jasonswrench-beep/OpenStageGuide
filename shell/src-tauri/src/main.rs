@@ -117,7 +117,14 @@ fn open_in_browser(url: &Url) {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn open_in_browser(url: &Url) {
+    if opens_in_browser(url) {
+        let _ = Command::new("/usr/bin/open").arg(url.as_str()).spawn();
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn open_in_browser(_url: &Url) {}
 
 /// What the window does when it is asked to go somewhere: its own pages are let through, a page that belongs in the browser is opened there

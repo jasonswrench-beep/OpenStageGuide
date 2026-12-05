@@ -40,7 +40,7 @@ SIGN_SCRIPT = HERE / "sign_windows.py"
 SEVEN_ZIP = Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "7-Zip" / "7z.exe"
 
 # The release this build is. Raise it for every release: the installed copy compares it with the published ones (docs/UPDATE-CHECK.md).
-RELEASE = "v1.0.1"
+RELEASE = "v1.0.2"
 
 # Programs in the setup that their makers sign, which are never signed here: the Node that runs the server (the OpenJS Foundation's), and the
 # WebView2 bootstrapper the setup carries (webviewInstallMode embedBootstrapper in tauri.conf.json; Microsoft's). Names in lower case.

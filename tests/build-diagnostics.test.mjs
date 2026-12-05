@@ -31,7 +31,7 @@ test('snapshot pins HTML and executing module stamps, hashes served bytes and ex
   assert.equal(s.read('/assets/private.docx'),null);assert.equal(s.read('/private.json'),null);assert.equal((await request(s,'/package.json')).status,404);assert.ok(!JSON.stringify(s.record).includes('PRIVATE DOCUMENT'));
   const copied=s.read('/src/model.mjs');copied.fill(0);assert.match(s.read('/src/model.mjs').toString(),/model=1/);
   const key=Symbol.for('openstage.guide.runtimeModules'),previous=globalThis[key];globalThis[key]=new Set();
-  try{const name=path.join(root,'executed-model.mjs');await fs.writeFile(name,s.read('/src/model.mjs'));const moduleURL=pathToFileURL(name).href;await import(moduleURL);assert.ok(globalThis[key].has(moduleURL));}finally{if(previous===undefined)delete globalThis[key];else globalThis[key]=previous;}
+  try{const name=path.join(await fs.realpath(root),'executed-model.mjs');await fs.writeFile(name,s.read('/src/model.mjs'));const moduleURL=pathToFileURL(name).href;await import(moduleURL);assert.ok(globalThis[key].has(moduleURL));}finally{if(previous===undefined)delete globalThis[key];else globalThis[key]=previous;}
 }));
 test('observed pinned core and matching validated record report matched without claiming native acceptance or exposing content',async()=>fixture(async root=>{
   const s=await createBuildSnapshot(root),result=await inspectBuild({entryURL:url(s.buildId),registry:registry(s.buildId).map(u=>u+'?PRIVATE QUERY'),fetcher:fetcher(s),runtime:{mode:'word',host:'Word',wordApi13:true,documentPath:'C:\\PRIVATE DOC.docx',project:{secret:'PRIVATE NOTES'},username:'PRIVATE USER',hostVersion:'C:\\PRIVATE USER'}});

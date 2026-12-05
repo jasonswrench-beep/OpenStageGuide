@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "OpenStage Guide",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "identifier": "org.openstage.guide",
   "build": {
     "frontendDist": "../dist"
@@ -28,14 +28,16 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico", "icons/icon.icns"],
     "resources": ["resources/**/*"],
     "publisher": "OpenStage",
     "copyright": "Licensed under the Apache License 2.0",
     "category": "Education",
     "shortDescription": "Write facilitator guides and participant workbooks.",
     "longDescription": "OpenStage Guide helps training and development professionals write a facilitator guide once, with its handouts and forms, and make the participant workbook from it. Guides are kept as files on your own computer.",
-    "windows": {
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    },    "windows": {
       "webviewInstallMode": { "type": "embedBootstrapper" },
       "nsis": {
         "installMode": "currentUser",

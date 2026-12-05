@@ -4,6 +4,17 @@ Written 2026-11-16, in the round that did the development list of 2026-11-15 (it
 (the automatic tests, the browser checks on the program, the editor, the design desk and the files it makes, Author's validator, Scroll's published schema, the core's `checkPstat`) was run and is
 in the commit notes; what is below needs a person, a screen reader, another program or another computer. Tick a line when you have done it, and write on it what you saw.
 
+## 1.0.2: the Mac version (2026-12-05)
+
+Built, signed and notarized on GitHub's Mac runner (`.github/workflows/mac.yml`); the program's tests and the window's ran there. No person has opened it on a Mac.
+
+- [ ] **Open the .dmg on a Mac** with Apple silicon, drag OpenStage Guide to Applications and open it: no warning, and the program's menus should show.
+- [ ] **Make a guide, close the window and open it again:** it should be in `Documents/OpenStage Guides`, and closing should save first.
+- [ ] **Export the participant workbook and a Word file:** they should go to Downloads (the Mac's web view handles downloads differently from Windows'; this is the first thing to try).
+- [ ] **Save as PDF** with Microsoft Edge in Applications, and once without Edge (the program should say to use Word).
+- [ ] **Help > Check for updates...:** the releases page should open in the browser.
+- [ ] **VoiceOver** on the menus and one dialog.
+
 ## Alpha 11: session templates, materials and decks (2026-11-23)
 
 What was built is in `docs/SESSION-MATERIALS-2026-11-23.md`. What was checked by the program itself (the automatic tests, the real-browser checks, the Word and presentation schema validators, the presentation file opened in this
