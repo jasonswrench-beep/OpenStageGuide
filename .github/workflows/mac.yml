@@ -82,16 +82,16 @@ jobs:
           (cd shell && npm ci --no-audit --no-fund)
 
       # The program's tests, and the window's.
+      # The program's files, its one run-time package and this Node, gathered into the window's resources, with the
+      # release written beside them for Check for updates. Before the tests: the window's Rust build needs the resources.
+      - name: Gather what the window carries
+        working-directory: shell
+        run: OPENSTAGE_GUIDE_RELEASE="$TAG" node prepare.mjs
+
       - name: Tests
         run: |
           npm test
           (cd shell/src-tauri && cargo test --locked)
-
-      # The program's files, its one run-time package and this Node, gathered into the window's resources, with the
-      # release written beside them for Check for updates.
-      - name: Gather what the window carries
-        working-directory: shell
-        run: OPENSTAGE_GUIDE_RELEASE="$TAG" node prepare.mjs
 
       # The signing identity ("Developer ID Application: Name (TEAMID)") and the
       # team ID are read from the certificate in a throwaway keychain, which is
