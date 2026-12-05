@@ -114,6 +114,18 @@ try{
   ok(await frameDoc.evaluate(()=>getComputedStyle(document.querySelector('header')).display==='none'),'the pane\'s own header is not shown in the program');
   ok(files(GUIDES).includes('Reframing conflict.guide-project.json'),'the guide is a file in the guides folder');
   await shot('3-guide-open.png');
+  // The tools beside the guide stay where they are when the content region takes focus, which a click on empty room beside the page does (main can be
+  // focused). A focus rule once brought main's padding and its 1400-pixel width back, so the tools jumped to the left and the page grew a scrollbar.
+  {
+    const place=()=>page.evaluate(()=>{const t=document.querySelector('.work-tools').getBoundingClientRect();return {x:Math.round(t.x),right:Math.round(t.right),scrolls:document.documentElement.scrollHeight>document.documentElement.clientHeight};});
+    const placed=await place();
+    const room=await page.locator('#work-guide').boundingBox();
+    await page.mouse.click(room.x+4,room.y+room.height-30);
+    ok(await page.evaluate(()=>document.activeElement===document.querySelector('main')),'a click on empty room beside the guide puts focus on the content region');
+    const kept=await place();
+    ok(kept.x===placed.x&&kept.right===placed.right&&!kept.scrolls&&!placed.scrolls,'and the tools beside the guide stay where they were, with no scrollbar on the page');
+    ok(await page.evaluate(()=>{const s=getComputedStyle(document.querySelector('main'));return s.paddingTop==='0px'&&s.maxWidth==='none'&&s.marginLeft==='0px';}),'because the content region keeps no padding, no width limit and no margin while it has focus');
+  }
 
   // ---- write in the tools, see it in the guide
   await fr.locator('#guide-title').fill('Reframing conflict');

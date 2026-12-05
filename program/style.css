@@ -230,8 +230,10 @@ input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; flex: n
 html, body { height: 100%; }
 body { display: flex; flex-direction: column; min-height: 100vh; }
 .shell { background: var(--os-shell); }
-main { flex: 1 1 auto; min-height: 0; padding: 0; margin: 0; max-width: none; }
-main:focus, main:focus-visible { outline: none; }
+/* The three selectors are all needed: main is focusable (tabindex -1), and a click on empty room beside the page focuses it. The rule near the top
+   that gives main its padding and width names main:focus too, which is more specific than plain main, so with only "main" here a click made the
+   padding and the 1400-pixel width come back and the tools beside the guide jumped to the left. */
+main, main:focus, main:focus-visible { flex: 1 1 auto; min-height: 0; padding: 0; margin: 0; max-width: none; outline: none; }
 
 /* the navy bar's save state and the context name */
 .bar-context-state { font-size: 0.82rem; color: var(--os-on-shell-muted); padding: 1px 8px; border: 1px solid var(--os-on-shell-muted); border-radius: 999px; white-space: nowrap; }
