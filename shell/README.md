@@ -67,8 +67,12 @@ from the `.local` copy, which reads the tags of this folder), which runs `npm ci
 (the `.sha256.txt` beside it agrees), signed by Jason Wrench and timestamped by Microsoft's time stamping authority. `build_installer.py --check` on it: 7 of
 our files signed by Jason Wrench (the setup, the window, the uninstaller and four installer plugins); Node keeps the OpenJS Foundation's signature and the
 WebView2 bootstrapper Microsoft's. The window's log is `%TEMP%\guide-release-20261206-114756.log`. **Mac:** the Mac workflow started on the tag push (run
-`47675202321`) and was still running when the release was published, which was not held for it because the hub carries no Mac version yet; the
-workflow leaves a published release as it is, so its .dmg is added to the release by hand once the run has finished and been checked. **Not done:** the
+`47675202321`, which checked out `6f2f96d`) and was still running when the release was published, which was not held for it because the hub carries
+no Mac version yet. Its build job passed: signed with the Developer ID, notarized (`source=Notarized Developer ID`), stapled and validated. Its release
+job then stopped as it is meant to, because the release was already published, so the run shows as failed. The .dmg was taken from the run's page,
+`OpenStage-Guide-1.0.3-mac-apple-silicon.dmg`, 47,282,383 bytes, SHA-256 `ad550eec18e56e225a12d12d89073958832831bdac2ef88a006006579f80a5a7` (the run's
+`.sha256` agrees), and added to the release by hand with its `.sha256`, and the notes updated; the copy downloaded again without signing in has the
+same SHA-256. **Not done:** the
 setup was not installed or started; the browser check that covers `b29d17a` was not run again for the release; the hub's catalog (the update feed) is
 updated by the owner with `Update OpenStage Catalog.bat`.
 
