@@ -236,6 +236,16 @@ test('the leak check refuses a workbook with a facilitator paragraph\'s words in
   assert.deepEqual(failed(check(described,texts)),['FACILITATOR-TEXT']);
 });
 
+test('the leak check accepts the author\'s JPEG and GIF pictures, and still refuses any other file among the pictures',async()=>{
+  const {files,texts}=await madeFiles();
+  const pics=['word/media/image3.jpg','word/media/image5.jpeg','word/media/image6.gif','word/media/image7.JPG'].map(name=>({name,base64:'AAAA'}));
+  assert.equal(check([...files,...pics],texts).passed,true);
+  for(const name of ['word/media/notes.xml','word/media/clip.mp4','word/media/sub/image1.png','word/embeddings/image1.png']){
+    const r=check([...files,{name,base64:'AAAA'}],texts);
+    assert.ok(failed(r).includes('PARTS'),name);
+  }
+});
+
 test('the leak check refuses answer keys and facilitator notes by their labels and by their styles',async()=>{
   const {files,texts}=await madeFiles();
   const key=withFile(files,'word/document.xml',t=>t.replace('</w:body>','<w:p><w:r><w:t>Answer key (multiple choice): zz.</w:t></w:r></w:p></w:body>'));

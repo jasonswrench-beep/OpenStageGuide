@@ -16,7 +16,8 @@ const SAVED_PARTS=['docProps/app.xml','word/theme/theme1.xml','word/fontTable.xm
 // Word also writes a footnotes part and an endnotes part into every copy it saves. They are accepted only while they hold nothing but
 // Word's own separator lines (found with the real Word of the author's PC, 2026-11-06); a real note, or any text in them, still fails.
 const NOTE_PARTS=['word/footnotes.xml','word/endnotes.xml'];
-const ALLOWED_MEDIA=/^word\/media\/[^/]+\.png$/;
+// Pictures of the kinds a guide accepts (the icons are PNG; the author's own pictures may be JPEG or GIF, and keep their kind).
+const ALLOWED_MEDIA=/^word\/media\/[^/]+\.(png|jpe?g|gif)$/i;
 const ALLOWED_REL_TYPES=[`${REL}/officeDocument`,`${REL}/styles`,`${REL}/settings`,`${REL}/numbering`,`${REL}/image`,`${REL}/footer`,CORE_REL];
 const SAVED_REL_TYPES=[`${REL}/extended-properties`,`${REL}/theme`,`${REL}/fontTable`,`${REL}/webSettings`,`${REL}/footnotes`,`${REL}/endnotes`];
 // Elements that carry things a workbook must not carry: revisions, comments, notes, hidden text, custom data, legacy pictures
