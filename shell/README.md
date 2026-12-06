@@ -54,6 +54,24 @@ The icons in `src-tauri/icons` are made from the product icon (`public/assets/ri
 
 ## State (2026-11-15)
 
+**Published: v1.0.3** (2026-12-06, a plain release, the latest, with `OpenStage-Guide-1.0.3-Setup.exe` and its `.sha256.txt`; the notes are
+`docs/release-notes/1.0.3.md`, and `.local/release-v1.0.3/RELEASE-NOTES.md` is that page with the files, the SHA-256 and what was checked added; the copy
+downloaded again without signing in has the same size, the same SHA-256 and a valid, timestamped signature by Jason Wrench). It carries `b29d17a` (the tools beside the guide stay in place when the content area takes focus)
+and `a06eb1e` (the workbook's leak check accepts the author's JPEG and GIF pictures, which the workbook already kept in their own kind), and `fa88a08`
+(the Mac workflow gathers the window's resources before its tests). The release label is on `6f2f96d`, which the lightweight tag `v1.0.3` points at;
+`main` and the tag were pushed before the build. Checked on the bumped tree before tagging: 2,252 automatic tests (2,247 pass; five skipped, all opt-in
+validators) and `cargo test --locked` 5 of 5. **Windows:** built from a clean checkout of the tag (the worktree `OpenStageGuide-release-build`; `git status
+--porcelain` nothing before and after, `git describe --tags --exact-match HEAD` printed `v1.0.3`) by `BUILD SIGNED GUIDE RELEASE.bat` on the Desktop (put back
+from the `.local` copy, which reads the tags of this folder), which runs `npm ci` there and `python -I tools/build_installer.py --sign`: kept as
+`.local/release-v1.0.3/OpenStage-Guide-1.0.3-Setup.exe`, 31,288,008 bytes, SHA-256 `48021898dfbe9fb8d97aa966d619511e8ea73b23af9be7f14efdccb0a1a577ab`
+(the `.sha256.txt` beside it agrees), signed by Jason Wrench and timestamped by Microsoft's time stamping authority. `build_installer.py --check` on it: 7 of
+our files signed by Jason Wrench (the setup, the window, the uninstaller and four installer plugins); Node keeps the OpenJS Foundation's signature and the
+WebView2 bootstrapper Microsoft's. The window's log is `%TEMP%\guide-release-20261206-114756.log`. **Mac:** the Mac workflow started on the tag push (run
+`47675202321`) and was still running when the release was published, which was not held for it because the hub carries no Mac version yet; the
+workflow leaves a published release as it is, so its .dmg is added to the release by hand once the run has finished and been checked. **Not done:** the
+setup was not installed or started; the browser check that covers `b29d17a` was not run again for the release; the hub's catalog (the update feed) is
+updated by the owner with `Update OpenStage Catalog.bat`.
+
 **Published: v1.0.2** (2026-12-05, a plain release, the latest, with `OpenStage-Guide-1.0.2-Setup.exe` and its `.sha256.txt` beside the signed Mac version,
 `OpenStage-Guide-1.0.2-mac-apple-silicon.dmg`, which the Mac workflow built from the same tag). The release label is on `5d28944`, which the lightweight
 tag `v1.0.2` points at (pushed with `main` before the build). Built from a clean checkout of the tag (the worktree `OpenStageGuide-release-build`; `git status
