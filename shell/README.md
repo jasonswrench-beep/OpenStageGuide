@@ -54,6 +54,15 @@ The icons in `src-tauri/icons` are made from the product icon (`public/assets/ri
 
 ## State (2026-11-15)
 
+**Published: v1.0.2** (2026-12-05, a plain release, the latest, with `OpenStage-Guide-1.0.2-Setup.exe` and its `.sha256.txt` beside the signed Mac version,
+`OpenStage-Guide-1.0.2-mac-apple-silicon.dmg`, which the Mac workflow built from the same tag). The release label is on `5d28944`, which the lightweight
+tag `v1.0.2` points at (pushed with `main` before the build). Built from a clean checkout of the tag (the worktree `OpenStageGuide-release-build`; `git status
+--porcelain` nothing before and after, `git describe --tags --exact-match HEAD` printed `v1.0.2`) by `BUILD SIGNED OPENSTAGE GUIDE RELEASE.bat` on the Desktop
+(the `.local` copy with a fetch of the tags added), which runs `npm ci` there and `python -I tools/build_installer.py --sign`: kept as
+`.local/release-v1.0.2/OpenStage-Guide-1.0.2-Setup.exe`, 31,284,912 bytes, SHA-256 `d58e554747af8c3d718815ec87e3569f3b3de3dfc356e593eca32587a5e0761e`,
+signed by Jason Wrench and timestamped. It carries Node 24.23.0, the Node that built it. The copy uploaded to the draft was downloaded again and has the same
+SHA-256. The window's log is `%TEMP%\guide-release-20261205-190212.log`.
+
 **Published: v1.0.1** (2026-12-01, a plain release, the latest, with `OpenStage-Guide-1.0.1-Setup.exe` and its `.sha256.txt`; the notes are `docs/release-notes/1.0.1.md`, and `.local/release-v1.0.1/RELEASE-NOTES.md` is that
 page with the files, the SHA-256 and what was checked added; `main` was pushed at `e6527f7` and the lightweight tag `v1.0.1` made on that commit before the build; the tag was pushed after it). It ships `ecf8e39`: an installed window uses only the program
 files and the Node its own setup put beside it, which closes the Low finding (G-1) of the security re-review of 1.0.0. Built from a clean checkout of the tag (a worktree of the repository named `OpenStageGuide-release-build`, beside it; `git status --porcelain` nothing
