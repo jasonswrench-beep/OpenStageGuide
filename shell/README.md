@@ -73,8 +73,10 @@ job then stopped as it is meant to, because the release was already published, s
 `OpenStage-Guide-1.0.3-mac-apple-silicon.dmg`, 47,282,383 bytes, SHA-256 `ad550eec18e56e225a12d12d89073958832831bdac2ef88a006006579f80a5a7` (the run's
 `.sha256` agrees), and added to the release by hand with its `.sha256`, and the notes updated; the copy downloaded again without signing in has the
 same SHA-256. **Not done:** the
-setup was not installed or started; the browser check that covers `b29d17a` was not run again for the release; the hub's catalog (the update feed) is
-updated by the owner with `Update OpenStage Catalog.bat`.
+setup was not installed or started; the browser check that covers `b29d17a` was not run again for the release. **The hub's catalog (the update feed) is
+updated:** a dry run beforehand changed only the Guide, 1.0.2 to 1.0.3; the owner then ran `Update OpenStage Catalog.bat`, and the catalog published at
+17:01 UTC (`openstage-catalog.json` on the hub's `catalog` release) points the Guide at the 1.0.3 Windows setup with SHA-256 `48021898...a577ab`. The 1.0.2
+release, published with the Mac workflow's draft text as its notes, was given its notes, its files and their SHA-256 on the same day.
 
 **Published: v1.0.2** (2026-12-05, a plain release, the latest, with `OpenStage-Guide-1.0.2-Setup.exe` and its `.sha256.txt` beside the signed Mac version,
 `OpenStage-Guide-1.0.2-mac-apple-silicon.dmg`, which the Mac workflow built from the same tag). The release label is on `5d28944`, which the lightweight
