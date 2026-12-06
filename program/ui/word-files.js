@@ -10,12 +10,15 @@ import { guideFromText, guideFromWord } from "../../src/guide-import.mjs";
 import { packEntries } from "../../src/guide-handouts.mjs";
 import { readSettings } from "../../src/guide-forms.mjs";
 import { describeLayout } from "../../src/guide-output-layout.mjs";
+import { parseLook } from "../../src/guide-looks.mjs";
 import { FONT_URL, STYLES as FONT_STYLES, packFont } from "../../src/guide-fonts.mjs";
 import { listStyles, niceName, specCss } from "../../src/guide-styles-edit.mjs";
 import { AS_NEW, candidates, importSummary, planImport } from "../../src/guide-styles-import.mjs";
 import { askFields, openDialog } from "./dialogs.js";
 import { el } from "./menubar.js";
 import { drawCss } from "./preview.js";
+import { downloadedTail, saveOut, savedAs, savedNote } from "../../src/save-out.mjs";
+export { downloadedTail, savedAs, savedNote };
 
 const parseXml = (/** @type {string} */ xml) => new DOMParser().parseFromString(xml, "application/xml");
 const io = { parse: parseXml, serialize: (/** @type {Element} */ node) => new XMLSerializer().serializeToString(node) };
@@ -35,8 +38,18 @@ export function safeFileName(name) {
   return (clean || "guide").slice(0, 100);
 }
 
-/** Give the author a file: the browser's own download. @param {Document} doc @param {Uint8Array} bytes @param {string} fileName @param {string} type */
+/**
+ * Give the author a file: saved where the author chooses in the computer's Save As window, or, where the program has no such window, the
+ * browser's own download (src/save-out.mjs). The answer says which, for the message the caller gives.
+ * @param {Document} doc @param {Uint8Array | string} bytes @param {string} fileName @param {string} type
+ * @returns {Promise<{ how: "saved", path: string, name: string } | { how: "cancelled" } | { how: "downloaded", name: string }>}
+ */
 export function downloadFile(doc, bytes, fileName, type) {
+  return saveOut(bytes, fileName, type, { download: (data, name, kind) => browserDownloadIn(doc, data, name, kind) });
+}
+
+/** The browser's own download, in the program's page. @param {Document} doc @param {Uint8Array} bytes @param {string} fileName @param {string} type */
+function browserDownloadIn(doc, bytes, fileName, type) {
   const url = URL.createObjectURL(new Blob([/** @type {BlobPart} */ (bytes)], { type }));
   const link = el(doc, "a", { href: url, download: fileName, hidden: "" });
   doc.body.append(link);
@@ -75,6 +88,9 @@ export async function saveWordFile(doc, guide, { name, template, say }) {
     const title = String(state.title || name);
     // The layout the author chose (the Layout tool) is kept with the guide's settings and applied to the Word file, not to a template.
     const layout = template ? undefined : readSettings(await guide.formSettings?.()).layout;
+    // The title page and the copyright page the author turned on under Appearance, with the organization, copyright line and revision date typed there.
+    const look = parseLook(state.look ?? "");
+    const front = !template && (look.titlePage || look.copyrightPage) ? { titlePage: look.titlePage, copyrightPage: look.copyrightPage, look, date: new Date() } : undefined;
     /** @type {{ family: string }[]} */
     let carried = [];
     /** @type {{ family: string }[]} */
@@ -83,13 +99,15 @@ export async function saveWordFile(doc, guide, { name, template, say }) {
       ...(template ? { template: true } : { entries: state.paragraphs }),
       title,
       ...(layout ? { layout } : {}),
+      ...(front ? { front } : {}),
       fonts: loadPackFonts,
       onEmbedded: (/** @type {{ family: string }[]} */ list) => (carried = list),
       onNamed: (/** @type {{ family: string }[]} */ list) => (named = list),
     };
     const bytes = await docxFromPackage(pkg, zipLibrary(), io, options);
     const file = `${safeFileName(name)}${template ? " styles.dotx" : ".docx"}`;
-    downloadFile(doc, bytes, file, template ? DOTX : DOCX);
+    const got = await downloadFile(doc, bytes, file, template ? DOTX : DOCX);
+    if (got.how === "cancelled") return say(savedNote(got));
     const names = carried.map((f) => f.family);
     const onlyNamed = named.map((f) => f.family);
     const fonts =
@@ -97,8 +115,8 @@ export async function saveWordFile(doc, guide, { name, template, say }) {
       (onlyNamed.length ? ` ${onlyNamed.length === 1 ? `The font ${onlyNamed[0]} is` : `The fonts ${onlyNamed.slice(0, -1).join(", ")} and ${onlyNamed[onlyNamed.length - 1]} are`} only named in the file, not carried inside it, so a computer that opens the file needs ${onlyNamed.length === 1 ? "it" : "them"} installed, or Word shows another font.` : "");
     say(
       template
-        ? `${file} has the guide's styles. In Word, start a document from it, or copy it to your templates folder. The styles are real Word styles, so they appear in Word's Styles gallery.${fonts}`
-        : `${file} was made from the guide. Open it in Word, press Ctrl+A and then F9 to fill in the page numbers of the contents.${layout ? ` ${describeLayout(layout)}` : ""}${fonts}`,
+        ? `${savedAs(got, file)} has the guide's styles. In Word, start a document from it, or copy it to your templates folder. The styles are real Word styles, so they appear in Word's Styles gallery.${fonts}${downloadedTail(got)}`
+        : `${savedAs(got, file)} was made from the guide. Open it in Word, press Ctrl+A and then F9 to fill in the page numbers of the contents.${layout ? ` ${describeLayout(layout)}` : ""}${fonts}${downloadedTail(got)}`,
     );
   } catch (e) {
     say(/** @type {Error} */ (e).message, true);
@@ -158,8 +176,9 @@ export async function saveHandoutPack(doc, guide, { scope, name, say }) {
     const title = `${String(state.title || name)}: handouts`;
     const bytes = await docxFromPackage(pkg, zipLibrary(), io, { entries: pack.entries, title, fonts: loadPackFonts });
     const file = `${safeFileName(name)} - handouts${scope === "guide" ? "" : ` - ${safeFileName(pack.scopeName)}`}.docx`;
-    downloadFile(doc, bytes, file, DOCX);
-    say(`${file} has ${pack.forms.length === 1 ? "1 form" : `${pack.forms.length} forms`} for everyone: ${pack.forms.join("; ")}. Each starts on a page of its own, and the facilitator's print lines are left out.`);
+    const got = await downloadFile(doc, bytes, file, DOCX);
+    if (got.how === "cancelled") return say(savedNote(got));
+    say(`${savedAs(got, file)} has ${pack.forms.length === 1 ? "1 form" : `${pack.forms.length} forms`} for everyone: ${pack.forms.join("; ")}. Each starts on a page of its own, and the facilitator's print lines are left out.${downloadedTail(got)}`);
   } catch (e) {
     say(/** @type {Error} */ (e).message, true);
   }

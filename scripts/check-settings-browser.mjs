@@ -20,7 +20,7 @@ let pass=0,fail=0;
 const ok=(cond,what)=>{if(cond){pass++;console.log('PASS',what);}else{fail++;console.log('FAIL',what);}};
 
 async function startServer(port){
-  const server=spawn(process.execPath,['scripts/project-server.mjs','--folder',GUIDES,'--port',String(port)],{cwd:APP,stdio:['ignore','pipe','pipe'],env:{...process.env,OPENSTAGE_UPDATE_CHECK:'off'}});
+  const server=spawn(process.execPath,['scripts/project-server.mjs','--folder',GUIDES,'--port',String(port)],{cwd:APP,stdio:['ignore','pipe','pipe'],env:{...process.env,OPENSTAGE_SAVE_WINDOW:'off',OPENSTAGE_UPDATE_CHECK:'off'}});
   await new Promise((res,rej)=>{let t='';server.stdout.on('data',d=>{t+=d;if(/OpenStage Guide at/.test(t))res();});server.stderr.on('data',d=>rej(new Error(String(d))));setTimeout(()=>rej(new Error('server did not start')),15000);});
   return server;
 }

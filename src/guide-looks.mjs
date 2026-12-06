@@ -14,7 +14,7 @@ import {styleDefinitions,NS} from './guide-styles.mjs';
 export const STORYBOARD_LOOK=Object.freeze({id:'storyboard',name:'Storyboard',note:'Screen by screen, for E-Learning.',family:'practice-lab',accent:'#0B5D5D'});
 export const GUIDE_LOOKS=Object.freeze([...WORKBOOK_LOOKS,STORYBOARD_LOOK]);
 export const LOOK_PROPERTY='osg.look';
-export const DEFAULT_LOOK=Object.freeze({id:'clearline',accent:'',organization:'',header:false,copyright:'',revised:''});
+export const DEFAULT_LOOK=Object.freeze({id:'clearline',accent:'',organization:'',header:false,copyright:'',revised:'',titlePage:false,copyrightPage:false});
 const HEX=/^#[0-9a-fA-F]{6}$/;
 const oneLine=(s,max)=>String(s??'').replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 
@@ -29,7 +29,10 @@ export function cleanLook(raw){
     organization:oneLine(r.organization,120),
     header:!!r.header,
     copyright:oneLine(r.copyright,120),
-    revised:oneLine(r.revised,40)
+    revised:oneLine(r.revised,40),
+    // A title page and a copyright page at the front of the guide's Word file and of the participant workbook (src/front-pages.mjs).
+    titlePage:r.titlePage===true,
+    copyrightPage:r.copyrightPage===true
   };
 }
 export const parseLook=text=>{try{return cleanLook(JSON.parse(text));}catch{return cleanLook(null);}};

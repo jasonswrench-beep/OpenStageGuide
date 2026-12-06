@@ -121,7 +121,7 @@ const FORMAT_ITEMS = /** @type {({ name: string, label: string, icon: UiIconName
  * (undo, redo, cut, copy, paste, add, kind, moveUp, moveDown, delete) and state() says what can be done now.
  * `ctx.insert(name)` makes one of the INSERT_ITEMS (a form, lines, a table...) after the row the author is on.
  * @typedef {{ command: (name: string) => unknown, state: () => { canUndo: boolean, canRedo: boolean, hasRows: boolean, inTable: boolean, onPicture?: boolean } }} EditApi
- * @param {{ edit?: EditApi, insert?: (name: string) => unknown, saveWord?: () => unknown, saveTemplate?: () => unknown, saveBackup?: () => unknown, restoreBackup?: () => unknown, importWord?: () => unknown, pasteText?: () => unknown, saveWeb?: () => unknown, savePdf?: () => unknown, saveStats?: () => unknown, openDesign?: (tab: string) => unknown, print?: () => unknown, importStyles?: () => unknown, zoom?: { more: () => unknown, less: () => unknown, actual: () => unknown, can: () => boolean }, hasGuide: () => boolean, openTool: (id: string) => void, updateGuide: () => void, newGuide: () => void, openGuide: () => void, closeGuide: () => void, search: () => void, keys: () => void, about: () => void, updates?: () => void }} ctx
+ * @param {{ edit?: EditApi, insert?: (name: string) => unknown, saveWord?: () => unknown, saveTemplate?: () => unknown, saveBackup?: () => unknown, restoreBackup?: () => unknown, places?: () => unknown, importWord?: () => unknown, pasteText?: () => unknown, saveWeb?: () => unknown, savePdf?: () => unknown, saveStats?: () => unknown, openDesign?: (tab: string) => unknown, print?: () => unknown, importStyles?: () => unknown, zoom?: { more: () => unknown, less: () => unknown, actual: () => unknown, can: () => boolean }, hasGuide: () => boolean, openTool: (id: string) => void, updateGuide: () => void, newGuide: () => void, openGuide: () => void, closeGuide: () => void, search: () => void, keys: () => void, about: () => void, updates?: () => void }} ctx
  * @returns {{ menus: MenuDef[], quick: MenuCommand[] }}  the menus, and the commands of the navy bar while a guide is open
  */
 export function buildMenus(ctx) {
@@ -154,6 +154,7 @@ export function buildMenus(ctx) {
       "-",
       { label: TOOL_NAMES.saveBackup, icon: TOOL_ICONS.saveBackup, title: "Save a copy of the guide as it is now, with its pictures and settings, wherever you choose", run: () => void ctx.saveBackup?.(), enabled: ctx.hasGuide },
       { label: TOOL_NAMES.restoreBackup, icon: TOOL_ICONS.restoreBackup, title: "Open a backup you saved earlier as a new guide; the guide you have open does not change", run: () => void ctx.restoreBackup?.() },
+      { label: "Where files are saved...", icon: "folders", title: "See where your guides, their backup copies and the files the program makes are saved, and choose other folders", run: () => void ctx.places?.() },
     ],
   };
   /** @type {MenuDef} */

@@ -9,7 +9,7 @@ import { kindsForLevel, evaluationIssues, evaluationProject, evaluationTable } f
 import { pstatBytes, MAX_ROWS } from "../../src/guide-pstat.mjs";
 import { safeFileName, zipLibrary } from "./word-files.js";
 import { putTableInGuide } from "./design-mapview.js";
-import { give } from "./design-ui.js";
+import { give, sayWhere } from "./design-ui.js";
 
 /** @param {any} S @returns {HTMLElement} */
 export function evalPanel(S) {
@@ -70,8 +70,7 @@ export function evalPanel(S) {
           const n = String(S.evalRows ?? "30").trim() === "" ? 0 : Number(String(S.evalRows ?? "30").trim());
           const bytes = await pstatBytes(evaluationProject(S.design, { guideTitle: S.title(), rows: n, appVersion: S.appVersion() }), zipLibrary());
           const file = `${safeFileName(S.fileName())} - evaluation plan.pstat`;
-          give(doc, bytes, file, "application/octet-stream");
-          S.say(`${file} was saved in your downloads. Open it in PrismStatistics; its notes carry the plan.`);
+          sayWhere(S, await give(doc, bytes, file, "application/octet-stream"), file, (where) => `The evaluation plan was saved ${where}. Open it in PrismStatistics; its notes carry the plan.`);
         } catch (e) { S.say(e.message, true); }
       }, { primary: true, disabled: !measures.length }),
       button(doc, "Put the plan in the guide", async () => { try { await putTableInGuide(S, "Evaluation plan", evaluationTable(S.design)); } catch (e) { S.say(e.message, true); } }, { disabled: !measures.length }),

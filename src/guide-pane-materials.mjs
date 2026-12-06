@@ -2,6 +2,7 @@
 // workbook, and list what has been made with its status (Suggested, Ready, Review needed or Excluded), what changed since, and a way to make just that one again. The pure work is
 // in session-materials.mjs and session-record.mjs; the pane's own helpers are handed in.
 import {readGuide} from './guide-model.mjs';
+import {offered,savedNote} from './save-out.mjs';
 import {runSheetModel,runSheetFiles,runSheetFileName,prepModel,prepFiles,prepFileName} from './session-materials.mjs';
 import {OUTPUT_KINDS,readSessions,sessionsText,emptySessions,recordOutput,outputStatus,describeDiff,setExcluded,removeOutput} from './session-record.mjs';
 import {zipWorkbook} from './guide-workbook.mjs';
@@ -34,7 +35,7 @@ export function mountMaterialsTool({doc,$,adapter,act,status,state,Zip,group,ope
     if(!Z)throw new Error('The pane could not load what it needs to make a Word file. Close it, open it again, then try again.');
     const base64=await zipWorkbook(files,Z);
     try{await adapter.openDocument(base64,name);return `It is open in a new Word window. Save it as "${name}", or any name you like.`;}
-    catch{adapter.offerDownload(base64,name);return `Word could not open it for you, so it was downloaded as "${name}". Open it from your Downloads folder.`;}
+    catch{const got=await offered(adapter.offerDownload(base64,name));return got?savedNote(got,name):`Word could not open it for you, so it was downloaded as "${name}". Open it from your Downloads folder.`;}
   }
 
   function scope(){

@@ -7,7 +7,7 @@
 import { readInstruments, pstatProject, pstatBytes, pstatFileName, MAX_ROWS } from "../../src/guide-pstat.mjs";
 import { readSettings } from "../../src/guide-forms.mjs";
 import { askFields } from "./dialogs.js";
-import { downloadFile, zipLibrary } from "./word-files.js";
+import { downloadFile, downloadedTail, savedAs, savedNote, zipLibrary } from "./word-files.js";
 
 const io = {
   parse: (/** @type {string} */ xml) => new DOMParser().parseFromString(xml, "application/xml"),
@@ -51,9 +51,10 @@ export async function saveForStatistics(doc, guide, { name, version = "", say })
     if (!chosen) return;
     const bytes = await pstatBytes(chosen, zipLibrary());
     const file = pstatFileName(name);
-    downloadFile(doc, bytes, file, "application/octet-stream");
+    const got = await downloadFile(doc, bytes, file, "application/octet-stream");
+    if (got.how === "cancelled") return say(savedNote(got));
     const statements = chosen.dataset.variables.length - 1;
-    say(`${file} was saved: ${statements} ${statements === 1 ? "statement" : "statements"} as variables, ${chosen.source.report.rows} empty ${chosen.source.report.rows === 1 ? "row" : "rows"}. Open it in PrismStatistics; its notes say how each scale is added up.`);
+    say(`${savedAs(got, file)} was saved: ${statements} ${statements === 1 ? "statement" : "statements"} as variables, ${chosen.source.report.rows} empty ${chosen.source.report.rows === 1 ? "row" : "rows"}. Open it in PrismStatistics; its notes say how each scale is added up.${downloadedTail(got)}`);
   } catch (e) {
     say(/** @type {Error} */ (e).message, true);
   }

@@ -8,6 +8,8 @@ import {cleanParagraphXml} from './guide-xml-clean.mjs';
 import {landscapeFlags} from './guide-forms.mjs';
 import {layoutParts,layoutBody,bodyWithLayoutRefs,withEvenAndOdd,SUMMARY_HEADING} from './guide-output-layout.mjs';
 import {layoutBlocks} from './guide-margin-layout.mjs';
+import {STYLE_NAMES} from './guide-styles.mjs';
+import {frontWords,licenceLines,titlePageXml,copyrightPageXml,FRONT_SECTION} from './front-pages.mjs';
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const REL='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const CT={main:'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml',template:'application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml',settings:'application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml',fontTable:'application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml',font:'application/vnd.openxmlformats-officedocument.obfuscatedFont'};
@@ -63,6 +65,38 @@ export function bodyWithContents(entries,clean=x=>x){
   return out;
 }
 
+// The note on the guide's copyright page when the guide states no rights: the guide is the author's own working copy, so it says where to state them.
+export const NO_RIGHTS_NOTE='No copyright line or licence is set for this guide. Type a copyright line under Appearance, or add a Licence and permissions page under Reference pages.';
+const FACILITATOR_GUIDE='Facilitator guide';
+/**
+ * The opening pages of the guide's Word file, and the guide's paragraphs without what the title page now says. When the guide begins with its title
+ * paragraph, that paragraph's words are the title (and it leaves the body, with a "Facilitator guide" line and blank lines right after it); otherwise
+ * `title` is used and the guide's paragraphs are all kept.
+ * front: {titlePage, copyrightPage, look:{organization,copyright,revised}, date, language}.
+ * @param {{xml?:string,text?:string,style?:string,builtIn?:string}[]} entries
+ */
+export function frontOfGuide(entries,{title='',titlePage=false,copyrightPage=false,look={},date=new Date(),language='en-US'}={}){
+  if(!titlePage&&!copyrightPage)return {xml:'',entries,words:null};
+  const plain=e=>String(e?.text??'').replace(/\s+/g,' ').trim();
+  let first=entries.findIndex(e=>plain(e));
+  let name=String(title||'').trim(),rest=entries;
+  if(titlePage&&first>=0&&entries[first].style===STYLE_NAMES.guideTitle){
+    name=plain(entries[first])||name;
+    let end=first+1;
+    while(end<entries.length&&(!plain(entries[end])&&!/<w:(tbl|drawing|sectPr)\b/.test(entries[end].xml||'')||plain(entries[end]).toLowerCase()===FACILITATOR_GUIDE.toLowerCase()&&['Normal',''].includes(String(entries[end].style||'Normal'))))end++;
+    rest=[...entries.slice(0,first),...entries.slice(end)];
+    // What follows starts on the next page by itself: the section break before it already does that, so a page break of its own would only add an empty page.
+    const next=rest.findIndex(e=>plain(e));
+    if(next>=0&&rest[next].xml)rest=rest.map((e,i)=>i===next?{...e,xml:String(e.xml).replace(/<w:pageBreakBefore\/>/,'')}:e);
+  }
+  const words=frontWords({title:name,kind:FACILITATOR_GUIDE,look,licence:licenceLines(entries),date,language,missingNote:NO_RIGHTS_NOTE});
+  const section=extra=>sectionBreak(`<w:sectPr><w:pgSz w:w="12240" w:h="15840"/>${PAGE_MARGINS}${extra}</w:sectPr>`);
+  let xml='';
+  if(titlePage)xml+=titlePageXml(words)+section(FRONT_SECTION.title);
+  if(copyrightPage)xml+=copyrightPageXml(words,{missingNote:NO_RIGHTS_NOTE})+section(FRONT_SECTION.copyright);
+  return {xml,entries:rest,words};
+}
+
 /** Add the section properties a Word page needs, unless the body already ends with some (the body's own, not those of a section break inside it). */
 export const withSection=body=>/<w:sectPr[\s>][\s\S]*<\/w:sectPr>\s*$/.test(body)?body:body+SECTION;
 
@@ -103,12 +137,15 @@ const partsOf=(pkgXml,io)=>{
  *   `fonts` gives the files of the program's own fonts (src/guide-fonts.mjs) by family; the ones the guide uses are carried inside the file.
  *   `onNamed` is told which of the fonts that are only named (no file comes with the program) the guide uses; the file only names them.
  */
-export async function docxFromPackage(pkgXml,JSZipClass,io,{template=false,entries,title,fonts,onEmbedded,onNamed,layout}={}){
+export async function docxFromPackage(pkgXml,JSZipClass,io,{template=false,entries,title,fonts,onEmbedded,onNamed,layout,front}={}){
   const parts=partsOf(pkgXml,io);
   const docPart=parts.find(p=>p.name==='/word/document.xml')?.xml??'';
   // The layout the author chose for the Word file (kit slice K6): page breaks, and the header and footer every section points at. A template carries none of it.
   const spec=template?null:layoutParts(layout,{title});
-  const bodyOf=template?'':bodyWithLayoutRefs(layoutBody(withSection(entries?bodyWithContents(layoutBlocks(entries,layout,io),xml=>cleanParagraphXml(xml,io).xml):/<w:body>([\s\S]*)<\/w:body>/.exec(docPart)?.[1]??''),layout,{summaryHeading:SUMMARY_HEADING}),spec);
+  // The title page and the copyright page the author turned on under Appearance (src/front-pages.mjs), each a section of its own before the guide.
+  const opening=!template&&entries&&front?frontOfGuide(entries,{title,...front}):null;
+  const kept=opening?opening.entries:entries;
+  const bodyOf=template?'':bodyWithLayoutRefs(layoutBody(withSection((opening?.xml??'')+(kept?bodyWithContents(layoutBlocks(kept,layout,io),xml=>cleanParagraphXml(xml,io).xml):/<w:body>([\s\S]*)<\/w:body>/.exec(docPart)?.[1]??'')),layout,{summaryHeading:SUMMARY_HEADING}),spec);
   onNamed?.(namedOnlyUsed(parts.find(p=>p.name==='/word/styles.xml')?.xml,bodyOf).map(f=>({family:f.family})));
   const zip=new JSZipClass();
   // No entries for folders: some services that open Word files refuse a file that has them.

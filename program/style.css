@@ -166,6 +166,12 @@ dialog:has(.dlg-close) .dialog-body > h2:first-child { padding-right: 40px; }
 /* The row of buttons stays in sight at the foot of a dialog that is taller than the window, and the rest scrolls. The body reaches the dialog's own
    side edges (its padding is given back inside it), so the foot's negative margin below stays inside the body and makes no sideways scrollbar. */
 dialog .dialog-body { max-height: calc(100vh - 48px); overflow-y: auto; margin: 0 -20px; padding: 0 20px; }
+/* File > Where files are saved (ui/places.js): a folder to a row, its whole path shown and wrapped where it must. */
+.places-row { border-top: 1px solid var(--line); padding: 10px 0; }
+.places-row:first-child { border-top: 0; }
+.places-row h3 { margin: 0 0 4px; font-size: 1rem; }
+.places-path { margin: 0 0 4px; font-family: Consolas, "Cascadia Mono", monospace; overflow-wrap: anywhere; user-select: text; }
+.places-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 /* The foot sits flush with the dialog's bottom edge, inside the scrolling body (a negative margin there was cut off by the body's own edge). */
 dialog:has(.dialog-body) { padding-bottom: 0; }
 /* The About window's version, license and what the program is made with. */

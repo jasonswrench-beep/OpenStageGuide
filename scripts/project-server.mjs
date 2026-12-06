@@ -19,6 +19,7 @@ import {PROGRAM_CSP,PANE_CSP,pageHeaders,stripOfficeScript} from './security-hea
 import {checkForUpdates,fetchReleases,versionKey} from './updates.mjs';
 import {makePdf,PdfError,PDF_MAX_HTML} from './pdf-maker.mjs';
 import {createPrmLink,PRM_FILE} from './prm-link.mjs';
+import {createPlaces,nativeDialogs,downloadsFolder,folderThere,kindOf,suggestedName,withExtension,SAVE_KINDS,EXPORT_MAX_CHARS} from './save-places.mjs';
 import {parseProject,serializeProject,cleanGuide,LIMITS} from '../src/guide-project.mjs';
 import {parseSettings,serializeSettings,SETTINGS_FILE,SETTING_KEYS,SETTING_MAX_CHARS,SETTINGS_MAX_CHARS} from '../src/program-settings.mjs';
 import http from 'node:http';
@@ -92,11 +93,19 @@ export function fileNameFor(raw){
 
 // `release` is the release this copy is (a tag such as v0.1.0-alpha.1; the window gives it from the installer's build), `updateCheck` false turns
 // Check for updates off, and `releases` is how GitHub's list is fetched (replaced in tests, which never reach the network). See scripts/updates.mjs.
-export async function startProjectServer({file,folder,port=3850,snapshot,maxBytes=LIMITS.fileCharacters*4,release,updateCheck=true,releases=fetchReleases,onClosing,pdfMaker=makePdf,prmFetch=globalThis.fetch,dataFolder=defaultDataFolder()}={}){
+// `dialogs` are the computer's windows for choosing a place (save-places.mjs; replaced in tests, which never show one). `rememberPlaces` takes the guides
+// folder the person chose last time (kept in the data folder) over `folder`: the program does that; tests and a --folder given on purpose do not.
+export async function startProjectServer({file,folder,port=3850,snapshot,maxBytes=LIMITS.fileCharacters*4,release,updateCheck=true,releases=fetchReleases,onClosing,pdfMaker=makePdf,prmFetch=globalThis.fetch,dataFolder=defaultDataFolder(),dialogs=nativeDialogs(),rememberPlaces=false,downloads=downloadsFolder()}={}){
   if(!file&&!folder)throw new Error('Name the guides folder with --folder, or one project file with --file.');
-  const dir=path.resolve(folder||path.dirname(file));
+  let dir=path.resolve(folder||path.dirname(file));
   const dataDir=path.resolve(dataFolder);
   if(dataDir===dir)throw new Error('The program\'s data folder cannot be the guides folder.');
+  const places=createPlaces(dataDir);
+  if(rememberPlaces&&!file){
+    const chosen=await folderThere((await places.read()).guides);
+    if(chosen&&path.resolve(chosen)!==dataDir)dir=path.resolve(chosen);
+  }
+  let choosing=false;
   // The connection to Prism Reference Manager, for the design desk's citations: made here, because a web page cannot call it (scripts/prm-link.mjs). Its token is
   // kept in the data folder, not among the guides; a file that earlier releases left in the guides folder is moved there now.
   const prm=createPrmLink({file:path.join(dataDir,PRM_FILE),legacyFile:path.join(dir,PRM_FILE),fetch:prmFetch});
@@ -237,13 +246,94 @@ export async function startProjectServer({file,folder,port=3850,snapshot,maxByte
     send(res,200,'saved');
   }
 
+  // Where things are saved: the guides folder (and the backup copies kept beside each guide), and the folder the next file the program makes is
+  // offered in (the last one something was saved to, or Downloads). Shown in File > Where files are saved.
+  const placesNow=async()=>{
+    const kept=await places.read();
+    return {guides:dir,backups:dir,backupsKept:BACKUPS_KEPT,exports:(await folderThere(kept.exports))||downloads,exportsChosen:!!kept.exports,canChoose:!!dialogs?.available,single:!!file};
+  };
+  // One window for choosing a place at a time: a second request while one is open is told so.
+  async function choose(res,job){
+    if(!dialogs?.available){json(res,501,{error:'There is no window for choosing a place on this computer.',code:'no-dialog'});return;}
+    if(choosing){json(res,409,{error:'A window for choosing a place is already open. Finish with it first.',code:'busy'});return;}
+    choosing=true;
+    try{await job();}
+    catch(e){json(res,e?.code==='no-dialog'?501:500,{error:e?.code==='no-dialog'?e.message:'The window for choosing a place could not be shown.',code:e?.code==='no-dialog'?'no-dialog':'failed'});}
+    finally{choosing=false;}
+  }
+  // A file the program made, saved where the person chooses in the Save As window. The page sends the file's name and its bytes; the place is the person's.
+  // Where there is no window to choose with, or the file is not a kind the program saves, the answer is {download:true}: the page gives it as the
+  // browser's own download, as it did before there was a Save window.
+  async function saveExport(res,body){
+    const ext=kindOf(body?.name);
+    if(!ext){json(res,200,{download:true,code:'kind'});return;}
+    if(!dialogs?.available){json(res,200,{download:true,code:'no-dialog'});return;}
+    if(typeof body.base64!=='string'||!/^[A-Za-z0-9+/]*={0,2}$/.test(body.base64)||body.base64.length%4!==0){json(res,400,{error:'The file did not arrive whole. Try again.'});return;}
+    await choose(res,async()=>{
+      const start=(await folderThere((await places.read()).exports))||(await folderThere(downloads))||os.homedir();
+      let picked;
+      try{picked=await dialogs.saveFile({title:`Save the ${SAVE_KINDS[ext].toLowerCase()}`,name:suggestedName(body.name),folder:start,ext});}
+      catch(e){if(e?.code==='no-dialog'){json(res,200,{download:true,code:'no-dialog'});return;}throw e;}
+      if(!picked){json(res,200,{cancelled:true});return;}
+      if(!path.isAbsolute(String(picked))){json(res,400,{error:'The Save window did not give a whole path. Try again.'});return;}
+      const where=withExtension(path.resolve(String(picked)),ext);
+      if(where===dataDir||where.startsWith(dataDir+path.sep)){json(res,400,{error:'That is the program\'s own folder. Choose another place.'});return;}
+      await fs.writeFile(where,Buffer.from(body.base64,'base64'));
+      await places.set('exports',path.dirname(where));
+      json(res,200,{saved:true,path:where,folder:path.dirname(where),name:path.basename(where)});
+    });
+  }
+  async function changePlace(res,body){
+    const action=body?.action;
+    if(action==='reveal'){
+      const which=body?.which==='exports'?'exports':body?.which==='guides'?'guides':null;
+      if(!which){json(res,400,{error:'Say which folder to open.'});return;}
+      const now=await placesNow(),folder=which==='guides'?now.guides:now.exports;
+      await fs.mkdir(folder,{recursive:true});
+      try{await dialogs?.reveal?.(folder);}catch{/* the folder is still named in the window */}
+      json(res,200,{places:now});return;
+    }
+    if(action==='exports'){
+      await choose(res,async()=>{
+        const picked=await dialogs.chooseFolder({title:'Choose the folder the program offers first when it saves a file',folder:(await placesNow()).exports});
+        if(!picked){json(res,200,{cancelled:true,places:await placesNow()});return;}
+        if(!path.isAbsolute(String(picked))){json(res,400,{error:'The folder window did not give a whole path. Try again.'});return;}
+        await places.set('exports',path.resolve(String(picked)));
+        json(res,200,{places:await placesNow()});
+      });
+      return;
+    }
+    if(action==='guides'){
+      if(file){json(res,400,{error:'This program was started for one guide file, so its folder cannot be changed here.'});return;}
+      await choose(res,async()=>{
+        const picked=await dialogs.chooseFolder({title:'Choose the folder for your guides',folder:dir});
+        if(!picked){json(res,200,{cancelled:true,places:await placesNow()});return;}
+        if(!path.isAbsolute(String(picked))){json(res,400,{error:'The folder window did not give a whole path. Try again.'});return;}
+        const next=path.resolve(String(picked));
+        if(next===dataDir||next.startsWith(dataDir+path.sep)){json(res,400,{error:'That is the program\'s own folder. Choose another folder for your guides.'});return;}
+        // Everything the page already sent is written first; then the guide that was open is closed, and the program's settings (kept with the guides) come along.
+        await saving;
+        if(next!==dir){
+          const from=settingsFile(),to=path.join(next,SETTINGS_FILE);
+          try{await fs.copyFile(from,to,fsConstants.COPYFILE_EXCL);}catch{/* none yet, or the new folder has its own */}
+          dir=next;current=null;token=null;backedUp=false;
+        }
+        await places.set('guides',next);
+        json(res,200,{places:await placesNow(),state:await stateNow()});
+      });
+      return;
+    }
+    json(res,400,{error:'The program does not know that.'});
+  }
+
   async function api(req,res,name){
     if(req.method==='GET'&&name==='state'){json(res,200,await stateNow());return;}
+    if(req.method==='GET'&&name==='places'){json(res,200,await placesNow());return;}
     if(req.method==='GET'&&name==='settings'){json(res,200,{values:await readSettings()});return;}
     if(req.method!=='POST'){send(res,405,'Method not allowed');return;}
     if(!allowed(req,res,/^application\/json\b/i))return;
     // Only a setting may weigh more than a name does (the saved activities).
-    const raw=await readBody(req,name==='settings'?SETTING_MAX_CHARS*4+1024:name==='pdf'?PDF_MAX_HTML+1024:API_MAX_BYTES);
+    const raw=await readBody(req,name==='settings'?SETTING_MAX_CHARS*4+1024:name==='pdf'?PDF_MAX_HTML+1024:name==='export'?EXPORT_MAX_CHARS+4096:API_MAX_BYTES);
     if(raw===null){json(res,413,{error:'That request is larger than this program takes.'});return;}
     let body={};
     try{body=raw?JSON.parse(raw):{};}catch{json(res,400,{error:'That request was not readable.'});return;}
@@ -298,6 +388,8 @@ export async function startProjectServer({file,folder,port=3850,snapshot,maxByte
     // Check for updates: only when the page asks (a POST, in the form the program sends, like every action), and it asks GitHub for nothing about the person.
     // Prism Reference Manager (the design desk's Models screen): status, connect, cite, forget. The answer says plainly when it could not be done.
     if(name==='prm'){json(res,200,await prm.handle(body));return;}
+    if(name==='export'){await saveExport(res,body);return;}
+    if(name==='places'){await changePlace(res,body);return;}
     if(name==='updates'){json(res,200,await checkForUpdates({current:versionKey(release||'')?release:undefined,enabled:updateCheck!==false,fetchReleases:releases}));return;}
     json(res,404,{error:'Not found.'});
   }
@@ -340,7 +432,7 @@ export async function startProjectServer({file,folder,port=3850,snapshot,maxByte
   server.requestTimeout=60000;
   server.headersTimeout=15000;
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});
-  return {server,port:server.address().port,folder:dir,dataFolder:dataDir,file:target(),close:()=>new Promise(r=>server.close(r))};
+  return {server,port:server.address().port,get folder(){return dir;},dataFolder:dataDir,file:target(),close:()=>new Promise(r=>server.close(r))};
 }
 
 // Run from the command line.
@@ -350,10 +442,15 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     const folder=arg('--folder'),file=arg('--file');
     const updateOff=process.argv.includes('--no-update-check')||String(process.env.OPENSTAGE_UPDATE_CHECK||'').trim().toLowerCase()==='off';
     const windowMode=process.argv.includes('--exit-when-stdin-closes');
+    const saveWindowOff=String(process.env.OPENSTAGE_SAVE_WINDOW||'').trim().toLowerCase()==='off';
     // In the window, closing it is held until the page has saved: the page tells the server (/api/closing) and the server tells the window on its
     // output, one line, which is all the window reads from it (shell/src-tauri/src/main.rs).
     const onClosing=windowMode?saved=>console.log(saved?'OPENSTAGE_CLOSE_READY':'OPENSTAGE_CLOSE_HELD'):undefined;
-    const s=await startProjectServer({file,folder:folder||(file?undefined:defaultGuidesFolder()),port:Number(arg('--port')||3850),release:arg('--release'),updateCheck:!updateOff,onClosing,dataFolder:arg('--data')||undefined});
+    const s=await startProjectServer({file,folder:folder||(file?undefined:defaultGuidesFolder()),port:Number(arg('--port')||3850),release:arg('--release'),updateCheck:!updateOff,onClosing,dataFolder:arg('--data')||undefined,
+      // The guides folder the person chose is used in the program's window, unless the folder was named on purpose for a trial (OPENSTAGE_GUIDES_FOLDER,
+      // which the window passes on). OPENSTAGE_SAVE_WINDOW=off (the browser checks) shows no Save window and keeps no place: files are the browser's downloads.
+      rememberPlaces:windowMode&&!saveWindowOff&&!process.env.OPENSTAGE_GUIDES_FOLDER,
+      ...(saveWindowOff?{dialogs:{available:false}}:{})});
     console.log(`OpenStage Guide at http://127.0.0.1:${s.port}/  (guides folder: ${s.folder})`);
     // The program's window (shell/) starts this server, reads this line to learn where it is listening, and stops it by closing its input:
     // when the window goes, with it or without it, the server goes too.

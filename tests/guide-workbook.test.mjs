@@ -16,6 +16,7 @@ import {resolveWorkbookBrand} from '../src/workbook-presentation.mjs';
 import {readStyles,textOf} from '../src/guide-check.mjs';
 import {stylesPart,styleList} from '../src/guide-styles.mjs';
 import {para,run} from '../src/guide-ooxml.mjs';
+import {licenceBody} from '../src/guide-reference.mjs';
 import {checkDocx} from '../scripts/docx-structure-check.mjs';
 import {readDocxFiles,checkWorkbookFile,facilitatorTextsFromDocx} from '../scripts/workbook-leak-check.mjs';
 import {packageToDocx} from './helpers/guide-package.mjs';
@@ -610,4 +611,69 @@ test('a workbook Word has saved again passes the saved-copy check, which accepts
   const bytes=await zipWorkbook(saved,JSZip,'nodebuffer');
   const result=await checkWorkbookFile(bytes,guide);
   assert.equal(result.passed,true,result.summary);
+});
+
+// ---- the title page and the copyright page, turned on under Appearance (src/front-pages.mjs)
+const sections=files=>Array.from(parse(text(files,'word/document.xml')).getElementsByTagNameNS(W,'sectPr'));
+const withLicence=pkg=>pkg.replace('</w:body>',`${licenceBody({licence:'cc-by-4.0',holder:'Acme Learning',year:'2026'})}</w:body>`);
+const FIXED_DAY=new Date(2026,11,6,12);
+
+test('with both front pages off the workbook opens as it always has: the title, "Participant workbook", a Name line, then the contents',async()=>{
+  const a=await richGuide();
+  const built=buildWorkbook(await sourceOf(a),{},xml);
+  assert.deepEqual(outParas(built.files).slice(0,4).map(p=>p.text),['Reframing conflict','Participant workbook','Name:','Contents']);
+  assert.equal(sections(built.files).length,1);
+});
+
+test('the title page and the copyright page are sections of their own, from the guide\'s title, the look\'s words and the guide\'s own licence page',async()=>{
+  const a=await richGuide();
+  const source=readSource(withLicence(await a.adapter.sourcePackage()),{DOMParserClass:DOMParser});
+  const front={titlePage:true,copyrightPage:true,look:{organization:'Acme Learning',copyright:'© 2026 Acme Learning',revised:'1 December 2026'},date:FIXED_DAY};
+  const built=buildWorkbook(source,{front},xml);
+  const ps=outParas(built.files).map(p=>p.text);
+  assert.deepEqual(ps.slice(0,5),['Acme Learning','Reframing conflict','Participant workbook','Revised 1 December 2026','Name:']);
+  const licence=ps.find(t=>t.startsWith('© 2026 Acme Learning. This guide is licensed under CC BY 4.0'));
+  assert.ok(licence,'the licence words of the guide\'s own page are on the copyright page');
+  const copyright=ps.slice(6,ps.indexOf('Contents')).filter(Boolean);
+  assert.deepEqual(copyright,['Reframing conflict','Participant workbook','Acme Learning','© 2026 Acme Learning',licence,'Revised 1 December 2026','This copy was made on December 6, 2026.']);
+  assert.equal(ps.filter(t=>t===licence).length,2,'the licence page itself is still at the back');
+  // Three sections: the title page (centred), the copyright page (at the foot), then the workbook; neither front page has a footer.
+  const s=sections(built.files);
+  assert.equal(s.length,3);
+  const v=x=>x.getElementsByTagNameNS(W,'vAlign')[0]?.getAttributeNS(W,'val');
+  assert.deepEqual(s.map(v),['center','bottom',undefined]);
+  assert.deepEqual(s.map(x=>x.getElementsByTagNameNS(W,'titlePg').length),[1,1,0],'only the front pages go without a footer');
+  const contents=Array.from(parse(text(built.files,'word/document.xml')).getElementsByTagNameNS(W,'p')).find(p=>textOf(p).trim()==='Contents');
+  assert.equal(contents.getElementsByTagNameNS(W,'pageBreakBefore').length,0,'after a section break the contents needs no page break, which would leave an empty page');
+  // The leak check passes, and none of the facilitator's words are on the new pages.
+  const leak=leakCheck({files:built.files,facilitatorTexts:built.facilitatorTexts,allowedTexts:built.allowedTexts,expectedTitle:built.workbookTitle},{DOMParserClass:DOMParser});
+  assert.equal(leak.passed,true,leak.summary);
+  for(const t of [...ps.slice(0,5),...copyright])for(const f of built.facilitatorTexts)assert.ok(!t.includes(f),`${f} is not on a front page`);
+  const structure=await checkDocx(await zipWorkbook(built.files,JSZip,'uint8array'));
+  assert.deepEqual(structure.findings.filter(f=>f.level==='fail'),[],'the structure check finds no failure');
+});
+
+test('the copyright page says nothing about rights the guide has not stated, and the workbook\'s own organization comes first',async()=>{
+  const a=await richGuide();
+  const built=buildWorkbook(await sourceOf(a),{brand:{organizationName:'Bright Path'},front:{titlePage:false,copyrightPage:true,look:{organization:'Acme Learning'},date:FIXED_DAY}},xml);
+  const ps=outParas(built.files).map(p=>p.text);
+  assert.deepEqual(ps.slice(0,3),['Reframing conflict','Participant workbook','Name:'],'the plain cover stays when only the copyright page is on');
+  assert.deepEqual(ps.slice(4,ps.indexOf('Contents')).filter(Boolean),['Reframing conflict','Participant workbook','Bright Path','This copy was made on December 6, 2026.']);
+  assert.equal(sections(built.files).length,3,'the cover and the copyright page each end a section');
+  assert.equal(leakCheck({files:built.files,facilitatorTexts:built.facilitatorTexts,allowedTexts:built.allowedTexts,expectedTitle:built.workbookTitle},{DOMParserClass:DOMParser}).passed,true);
+});
+
+test('a front page in Appearance reaches the workbook the pane makes, and the workbook still passes its check',async()=>{
+  const a=await richGuide();
+  a.type('guide-look-org','Acme Learning');a.type('guide-look-copyright','© 2026 Acme Learning');
+  a.n('guide-look-titlepage').checked=true;a.n('guide-look-copyrightpage').checked=true;
+  await click(a,'guide-look-apply');
+  assert.equal(a.err(),'');
+  const look=JSON.parse(a.adapter.lookState().lookText);
+  assert.equal(look.titlePage,true);assert.equal(look.copyrightPage,true);
+  await makeWorkbook(a);
+  assert.match(a.n('guide-workbook-ok').textContent,/Leak check passed/);
+  const ps=outParas(await filesOf(a)).map(p=>p.text);
+  assert.deepEqual(ps.slice(0,3),['Acme Learning','Reframing conflict','Participant workbook']);
+  assert.ok(ps.includes('© 2026 Acme Learning'));
 });

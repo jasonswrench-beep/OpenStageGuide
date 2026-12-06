@@ -12,6 +12,7 @@ import { createDemoAdapter, loadIcons } from "../../src/guide-word.mjs";
 import { aboutDialog, askFields, askName, chooseGuide, chooseOne } from "./dialogs.js";
 import { parseProject, serializeProject } from "../../src/guide-project.mjs";
 import { checkForUpdates } from "./updates.js";
+import { openPlaces } from "./places.js";
 import { get, post } from "./api.js";
 import { ZOOM_KEY, cleanZoom, nextZoom, zoomWords } from "../../src/zoom.mjs";
 import { GUIDES_CLEARED_KEY, cleanClearedAt, splitGuides } from "../../src/program-settings.mjs";
@@ -27,7 +28,7 @@ import { mountDesk } from "./design-desk.js";
 import { readDesign, designText } from "../../src/design-model.mjs";
 import { planBody } from "../../src/design-storyboard.mjs";
 import { makeContext } from "../../src/guide-ooxml.mjs";
-import { downloadFile, importStylesFromWord, readGuideFromText, readGuideFromWord, safeFileName, saveHandoutPack, saveWordFile } from "./word-files.js";
+import { downloadFile, downloadedTail, savedAs, savedNote, importStylesFromWord, readGuideFromText, readGuideFromWord, safeFileName, saveHandoutPack, saveWordFile } from "./word-files.js";
 
 const doc = document;
 const main = /** @type {HTMLElement} */ (doc.getElementById("main"));
@@ -227,8 +228,9 @@ async function saveBackup() {
     const text = serializeProject(guideDoc.exportState());
     const name = (state.current ?? "guide").replace(/\.guide-project\.json$/i, "");
     const file = `${safeFileName(name)} backup ${new Date().toISOString().slice(0, 10)}.guide-project.json`;
-    downloadFile(doc, new TextEncoder().encode(text), file, "application/json");
-    say(`${file} is a copy of the guide as it is now, with its pictures and settings. Keep one somewhere other than this computer's drive too, such as OneDrive or a USB stick. Restore a backup opens it as a new guide.`);
+    const got = await downloadFile(doc, new TextEncoder().encode(text), file, "application/json");
+    if (got.how === "cancelled") return say(savedNote(got));
+    say(`${savedAs(got, file)} is a copy of the guide as it is now, with its pictures and settings. Keep one somewhere other than this computer's drive too, such as OneDrive or a USB stick. Restore a backup opens it as a new guide.${downloadedTail(got)}`);
   } catch (e) {
     say(/** @type {Error} */ (e).message, true);
   }
@@ -321,6 +323,7 @@ const frame = startFrame(doc, {
   saveWord: () => saveWord(false),
   saveBackup: () => saveBackup(),
   restoreBackup: () => restoreBackup(),
+  places: () => openPlaces(doc, { settle, afterGuides: () => show(), say }),
   importWord: () => importGuide("word"),
   saveWeb: () => saveWeb(),
   savePdf: () => savePdf(),
@@ -604,6 +607,10 @@ window.addEventListener("message", (e) => {
   } else if (data.type === "osg-run" && data.command === "form") {
     // The Forms tool's New form button: the same dialog as Insert > Form.
     void insertCommand("form");
+  } else if (data.type === "osg-run" && data.command === "export" && typeof data.what === "string") {
+    // The tools' Export list (next to Make the workbook): the same as the File menu's Save as... commands.
+    const runs = { word: () => saveWord(false), pdf: () => savePdf(), web: () => saveWeb(), template: () => saveWord(true), stats: () => saveStats(), backup: () => saveBackup() };
+    if (Object.hasOwn(runs, data.what)) void runs[/** @type {keyof typeof runs} */ (data.what)]();
   } else if (data.type === "osg-run" && data.command === "backup") {
     void saveBackup();
   } else if (data.type === "osg-run" && data.command === "restore") {

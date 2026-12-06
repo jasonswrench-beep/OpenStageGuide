@@ -26,7 +26,7 @@ let pass=0,fail=0;
 const ok=(cond,what)=>{if(cond){pass++;console.log('PASS',what);}else{fail++;console.log('FAIL',what);}};
 
 // (Check for updates is turned off for the run, so that nothing here reaches the network; its answer is then the one that says so.)
-const server=spawn(process.execPath,['scripts/project-server.mjs','--folder',GUIDES,'--port',String(PORT)],{cwd:APP,stdio:['ignore','pipe','pipe'],env:{...process.env,OPENSTAGE_UPDATE_CHECK:'off'}});
+const server=spawn(process.execPath,['scripts/project-server.mjs','--folder',GUIDES,'--port',String(PORT)],{cwd:APP,stdio:['ignore','pipe','pipe'],env:{...process.env,OPENSTAGE_SAVE_WINDOW:'off',OPENSTAGE_UPDATE_CHECK:'off'}});
 console.log('server pid',server.pid);
 await new Promise((res,rej)=>{let t='';server.stdout.on('data',d=>{t+=d;if(/OpenStage Guide at/.test(t))res();});server.stderr.on('data',d=>rej(new Error(String(d))));setTimeout(()=>rej(new Error('server did not start')),15000);});
 
@@ -242,6 +242,23 @@ try{
   const sizes=await Promise.all(media.map(async n=>(await zip.file(n).async('uint8array')).length));
   ok(media.length>=1&&sizes.every(n=>n>200),'the workbook\'s cue icons are the real pictures, not one-pixel stand-ins: '+JSON.stringify(sizes));
   await shot('5b-workbook.png');
+  // The Export list beside Make workbook: in the program it is shown, and the guide's own files are made by the program's page. (This check runs
+  // the server with OPENSTAGE_SAVE_WINDOW=off, so no Save window opens: the files are the browser's downloads, as where there is no such window.)
+  ok(await fr.locator('#guide-export-box').isVisible(),'the Export list is shown beside Make workbook');
+  await fr.locator('#guide-export-what').selectOption('web');
+  const [webPage]=await Promise.all([page.waitForEvent('download',{timeout:20000}),fr.locator('#guide-export-go').click()]);
+  ok(/\.html$/.test(webPage.suggestedFilename()),'Export with the web page chosen gives the guide as a web page: '+webPage.suggestedFilename());
+  // File > Where files are saved: the guides folder, the backup copies beside each guide, and where made files go.
+  await openFromMenu('File',/Where files are saved/);
+  const places=page.locator('dialog[open]');
+  await places.waitFor({state:'visible',timeout:10000});
+  const placesText=await places.innerText();
+  ok(/Where files are saved/.test(placesText)&&placesText.includes(GUIDES),'Where files are saved names the guides folder in full');
+  ok(/last 3 versions as files that end in \.bak/.test(placesText),'and says where the backup copies are');
+  ok(/no window for choosing a place, so the files the program makes go to your Downloads folder/.test(placesText)&&await places.getByRole('button',{name:/Choose/}).count()===0,'without a Save window it says made files go to Downloads, and offers no folder to choose');
+  await shot('5c-places.png');
+  await places.locator('.dialog-actions button.primary').click();
+  ok(await page.locator('dialog[open]').count()===0,'Close closes it');
 
   // ---- the command search and the keys window
   await page.keyboard.press('Control+k');
@@ -763,6 +780,27 @@ try{
   const blockTable=(iconsDoc.match(/<w:tbl[ >][\s\S]*?<\/w:tbl>/g)||[]).find(t=>/Layout of a block/.test(t))||'';
   ok(/Remember the names\./.test(blockTable)&&/<w:drawing>/.test(blockTable.split('</w:tc>')[0])&&!/<w:drawing>/.test(blockTable.split('</w:tc>')[1]||''),'with the icon in the left cell and the words in the right');
   ok(!/Layout of a block/.test(await fpage.locator('#work-guide').innerText()),'while the guide on the page is as it was');
+  // ---- Appearance: a title page and a copyright page at the front of the Word file, with the organization and copyright line typed there
+  await kitTool('Make',/^Appearance/);
+  await ff.locator('#guide-look-box summary').click();
+  await ff.locator('#guide-look-titlepage').waitFor({state:'visible',timeout:10000});
+  ok(await ff.locator('#guide-look-titlepage').isChecked()===false&&await ff.locator('#guide-look-copyrightpage').isChecked()===false,'Appearance offers a title page and a copyright page, both off to begin with');
+  await ff.locator('#guide-look-org').fill('Acme Training');
+  await ff.locator('#guide-look-copyright').fill('© 2026 Acme Training');
+  await ff.locator('#guide-look-titlepage').check();await ff.locator('#guide-look-copyrightpage').check();
+  await ff.locator('#guide-look-apply').click();
+  const frontKept=()=>/copyrightPage\\*":true/.test(fs.readFileSync(path.join(GUIDES,'Pasted workshop.guide-project.json'),'utf8'));
+  for(let i=0;i<40&&!frontKept();i++)await fpage.waitForTimeout(250);
+  ok(frontKept(),'the choices are kept with the guide\'s look, in its file');
+  await fpage.getByRole('menuitem',{name:/^File/}).click();
+  const [frontDownload]=await Promise.all([fpage.waitForEvent('download',{timeout:30000}),fpage.getByRole('menuitem',{name:/Save as Word file/}).click()]);
+  const frontPath=path.join(RUN,'front-pages.docx');
+  await frontDownload.saveAs(frontPath);
+  const frontDoc=await (await JSZip.loadAsync(fs.readFileSync(frontPath))).file('word/document.xml').async('string');
+  const firstSections=frontDoc.match(/<w:sectPr>[\s\S]*?<\/w:sectPr>/g)||[];
+  ok(/<w:vAlign w:val="center"\/>/.test(firstSections[0]||'')&&/<w:vAlign w:val="bottom"\/>/.test(firstSections[1]||''),'the Word file opens with a centred title page and a copyright page, each a section of its own');
+  const front=frontDoc.slice(0,frontDoc.indexOf(firstSections[1])).replace(/<[^>]+>/g,' ');
+  ok(/Acme Training[\s\S]*Facilitator guide[\s\S]*© 2026 Acme Training[\s\S]*This copy was made on/.test(front),'with the organization, what the guide is, the copyright line and the day it was made');
   // ---- the home screen: Clear previous guides leaves the guides off the list and deletes nothing; Open guide still lists them; the list can be brought back
   await fpage.getByRole('menuitem',{name:/^File/}).click();
   await fpage.getByRole('menuitem',{name:/Close guide/}).click();

@@ -1,4 +1,5 @@
 import {mountWorkbookDesignFiles} from './workbook-design-files-panel.mjs';
+import {saveOut} from './save-out.mjs';
 import {explainWordError} from './word-errors.mjs';
 import {validateWorkbookDesignDraft,createWorkbookDesignFile,serializeWorkbookDesignFile} from './workbook-design-file.mjs';
 import {WORKBOOK_COVER_FIELDS,WORKBOOK_COPYRIGHT_FIELDS} from './workbook-public-frontmatter.mjs';
@@ -1438,7 +1439,10 @@ const showSave=s=>{
 };
 // In the program the guide's document lives in the program's page (guide-remote.mjs): this page's tools reach it by message, and that page saves it.
 const fromProgram=fn=>globalThis.addEventListener('message',e=>{if(e.source===globalThis.parent&&e.origin===location.origin)fn(e.data);});
-const guideAdapter=programMode?createRemoteAdapter({post:m=>globalThis.parent.postMessage(m,location.origin),listen:fromProgram,onStatus:showSave}):projectMode?createProjectAdapter(createDemoAdapter(),{...webProjectStore(),onStatus:showSave}):demo?createDemoAdapter():createWordAdapter();
+// A file a tool makes is saved where the author chooses, in the computer's Save As window (save-out.mjs); the answer says where, for the tool's message.
+const DOCX_TYPE='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const saveFromFrame=(base64,name,type=DOCX_TYPE)=>saveOut(Uint8Array.from(atob(base64),ch=>ch.charCodeAt(0)),name,type);
+const guideAdapter=programMode?createRemoteAdapter({post:m=>globalThis.parent.postMessage(m,location.origin),listen:fromProgram,onStatus:showSave,download:saveFromFrame}):projectMode?createProjectAdapter(createDemoAdapter(),{...webProjectStore(),onStatus:showSave}):demo?createDemoAdapter():createWordAdapter();
 if(projectMode&&!programMode){
   // Save whatever is waiting when the page is hidden or closed.
   globalThis.addEventListener?.('pagehide',()=>{guideAdapter.flush();});

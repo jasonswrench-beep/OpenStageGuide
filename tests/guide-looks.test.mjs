@@ -13,7 +13,9 @@ const spec=(specs,name)=>specs.find(s=>s.name===name);
 test('a look is cleaned into a complete, safe set of choices',()=>{
   assert.deepEqual(cleanLook(null),DEFAULT_LOOK);
   assert.deepEqual(cleanLook({id:'nonsense',accent:'zzz',organization:'  Acme\n  Learning ',header:1,copyright:'x'.repeat(300),revised:' 3 Nov 2026 '}),
-    {id:'clearline',accent:'',organization:'Acme Learning',header:true,copyright:'x'.repeat(120),revised:'3 Nov 2026'});
+    {id:'clearline',accent:'',organization:'Acme Learning',header:true,copyright:'x'.repeat(120),revised:'3 Nov 2026',titlePage:false,copyrightPage:false});
+  // The front pages are on only when the stored value is exactly true.
+  assert.deepEqual([cleanLook({titlePage:true,copyrightPage:'yes'}).titlePage,cleanLook({titlePage:true,copyrightPage:'yes'}).copyrightPage],[true,false]);
   assert.equal(cleanLook({id:'field-guide',accent:'164b6b'}).accent,'#164B6B','a missing # is added and the letters are made capitals');
   assert.equal(parseLook('not json').id,'clearline');
   assert.deepEqual(parseLook(JSON.stringify({id:'practice-lab',accent:'#12594D'})).id,'practice-lab');
@@ -179,7 +181,7 @@ test('a guide with no look says so; applying one tells the adapter, changes the 
   const state=a.adapter.lookState();
   assert.equal(state.theme.headingFont,'Georgia');assert.equal(state.theme.navy,'543D67');
   assert.equal(state.applied.length,1);assert.equal(state.applied[0][0].name,'Normal');
-  assert.deepEqual(settingsOf(a),{id:'editorial-study',accent:'#543D67',organization:'Acme Learning',header:false,copyright:'',revised:''});
+  assert.deepEqual(settingsOf(a),{id:'editorial-study',accent:'#543D67',organization:'Acme Learning',header:false,copyright:'',revised:'',titlePage:false,copyrightPage:false});
   assert.match(a.n('guide-look-now').textContent,/This guide uses the Editorial Study look, accent color #543D67\./);
   assert.match(a.n('guide-status').textContent,/The Editorial Study look is applied\./);
   assert.equal(state.headerFooter.length,0,'no header or footer was asked for, so none was touched');

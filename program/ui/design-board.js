@@ -4,7 +4,7 @@
  * author keeps; nothing is sent anywhere.
  */
 import { el } from "./menubar.js";
-import { field, tickGroup, button, row, note, give } from "./design-ui.js";
+import { field, tickGroup, button, row, note, give, sayWhere } from "./design-ui.js";
 import { nextId, storyboardMinutes } from "../../src/design-model.mjs";
 import { authorScreens, scrollCourse, scrollBytes, scrollFileName, itemSlotsCsv, itemSlots } from "../../src/design-storyboard.mjs";
 import { authorProject, authorZipName } from "../../src/guide-author.mjs";
@@ -92,17 +92,17 @@ export function boardPanel(S) {
       row(doc, button(doc, "Save the Author skeleton", attempt(async () => {
         const files = authorProject(authorScreens(d), { title: S.title() });
         const bytes = await zipWorkbook(files, zipLibrary(), "uint8array");
-        give(doc, bytes, authorZipName(S.title()), "application/zip");
-        S.say(`The Author skeleton was saved as "${authorZipName(S.title())}" in your downloads.`);
+        const file = authorZipName(S.title());
+        sayWhere(S, await give(doc, bytes, file, "application/zip"), file, (where) => `The Author skeleton was saved ${where}.`);
       }), { disabled: !ready }))),
     el(doc, "div", { class: "dd-output" }, el(doc, "p", {}, el(doc, "strong", { text: "A skeleton for OpenStage Scroll" })), note(doc, "A .openscroll file with a section for each module and a lesson for each lesson, with its objectives and activities as lists. In Scroll, import the file."),
       row(doc, button(doc, "Save the Scroll skeleton", attempt(async () => {
         const bytes = await scrollBytes(scrollCourse(d, { title: S.title() }), zipLibrary());
-        give(doc, bytes, scrollFileName(S.title()), "application/x-openscroll-project");
-        S.say(`The Scroll skeleton was saved as "${scrollFileName(S.title())}" in your downloads.`);
+        const file = scrollFileName(S.title());
+        sayWhere(S, await give(doc, bytes, file, "application/x-openscroll-project"), file, (where) => `The Scroll skeleton was saved ${where}.`);
       }), { disabled: !ready }))),
     el(doc, "div", { class: "dd-output" }, el(doc, "p", {}, el(doc, "strong", { text: "Item slots for OpenAssess" })), note(doc, itemSlots(d).length ? `${itemSlots(d).length} empty slots, each tagged with its objective and level. In OpenAssess, choose Import and pick the file.` : "Give an assessment a number of item slots on the Course map first."),
-      row(doc, button(doc, "Save item slots (CSV)", attempt(async () => { give(doc, itemSlotsCsv(d), `${safeFileName(name)} - item slots.csv`, "text/csv"); S.say("The item slots were saved as a CSV file in your downloads."); }), { disabled: !itemSlots(d).length }))),
+      row(doc, button(doc, "Save item slots (CSV)", attempt(async () => { const file = `${safeFileName(name)} - item slots.csv`; sayWhere(S, await give(doc, itemSlotsCsv(d), file, "text/csv"), file, (where) => `The item slots were saved ${where}.`); }), { disabled: !itemSlots(d).length }))),
   );
   panel.append(outputs);
   return panel;

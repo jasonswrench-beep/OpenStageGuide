@@ -5,7 +5,7 @@
 import {formTitleBlock,printLine,formText,writingLines,writingBox,fieldRow,checkList,formTable,ratingGrid,cardSet,sourceLine,scoreInstrument} from './guide-forms-ooxml.mjs';
 import {LABELS,DEFAULT_LABEL} from './guide-forms.mjs';
 
-/** @typedef {{id:string,label:string,kind:string,note:string,facilitator?:boolean,body:(ctx:object)=>string}} FormTemplate */
+/** @typedef {{id:string,label:string,kind:string,note:string,facilitator?:boolean,orientation?:'portrait'|'landscape',body:(ctx:object)=>string}} FormTemplate */
 
 /** @type {readonly FormTemplate[]} */
 export const FORM_TEMPLATES=Object.freeze([
@@ -62,10 +62,40 @@ export const FORM_TEMPLATES=Object.freeze([
     body:ctx=>formText('Before the session, please do the following.')+checkList({items:['Read the first item','Do the second item'],columns:['Done on'],ctx,caption:'Pre-work'})},
   {id:'followup',label:'Follow-up roadmap',kind:'Template',note:'What happens after the session, week by week, with who and a box to tick.',
     body:ctx=>formTable({columns:[{name:'When',weight:2},{name:'What',weight:5},{name:'Who',weight:2},{name:'Done',weight:1,kind:'check'}],
-      rows:[['Week 1'],['Week 4'],['Week 12'],['Week 26']],blankRows:2,ctx,caption:'Follow-up roadmap'})}
+      rows:[['Week 1'],['Week 4'],['Week 12'],['Week 26']],blankRows:2,ctx,caption:'Follow-up roadmap'})},
+  {id:'certificate',label:'Certificate of completion',kind:'Form',orientation:'landscape',note:'A full landscape page in a double frame: the participant’s name, the course, a signature and the date. Prints one to a person.',
+    body:()=>certificateBody()}
 ]);
 
 export const templateById=id=>FORM_TEMPLATES.find(t=>t.id===id)||null;
+
+// ---- the certificate of completion
+// A whole landscape page in one bordered frame, made of form text paragraphs (a form never uses a table to place things). Every line has an exact
+// height, so the frame is the same height wherever it is opened: 6,840 twips (4.75 inches), which with the form's title and print line fits the
+// 6.5 inches between the margins of landscape Letter and the 6.27 inches of landscape A4. The frame is as wide as the text, so it fills either paper.
+// The lines to write on are tabs with a leader to the frame's edge, not typed underscores.
+export const CERTIFICATE_HEIGHT=6840;
+const FRAME_SIDE='<w:left w:val="double" w:sz="18" w:space="24" w:color="auto"/>',FRAME_SIDE_R='<w:right w:val="double" w:sz="18" w:space="24" w:color="auto"/>';
+const FRAME=`<w:pBdr><w:top w:val="double" w:sz="18" w:space="24" w:color="auto"/>${FRAME_SIDE}<w:bottom w:val="double" w:sz="18" w:space="24" w:color="auto"/>${FRAME_SIDE_R}</w:pBdr>`;
+const certLine=({text='',size=28,bold=false,before=0,height,align='center',inner=''})=>{
+  const words=text?`<w:r><w:rPr>${bold?'<w:b/>':''}<w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr><w:t xml:space="preserve">${text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</w:t></w:r>`:'';
+  return `<w:p><w:pPr><w:pStyle w:val="OSGFormText"/><w:keepNext/><w:keepLines/>${FRAME}<w:spacing w:before="${before}" w:after="0" w:line="${height}" w:lineRule="exact"/><w:ind w:left="480" w:right="480"/><w:jc w:val="${align}"/></w:pPr>${words}${inner}</w:p>`;
+};
+const leader=alignment=>`<w:r><w:ptab w:relativeTo="indent" w:alignment="${alignment}" w:leader="underscore"/></w:r>`;
+const gap='<w:r><w:t xml:space="preserve">          </w:t></w:r>';
+/** The body of the certificate (its frame and lines); the heights add up to CERTIFICATE_HEIGHT with the frame's top and bottom space. */
+export function certificateBody(){
+  return [
+    certLine({text:'Certificate of Completion',size:72,bold:true,height:960}),
+    certLine({text:'This certifies that',before:360,height:480}),
+    certLine({before:240,height:600,align:'left',inner:leader('right')}),
+    certLine({text:'Name of the participant',size:22,height:360}),
+    certLine({text:'has completed',before:240,height:480}),
+    certLine({text:'Type the title of the course here',size:36,bold:true,height:720}),
+    certLine({before:480,height:600,align:'left',inner:leader('center')+gap+leader('right')}),
+    certLine({text:'Facilitator’s signature',size:22,height:360,align:'left',inner:`<w:r><w:ptab w:relativeTo="indent" w:alignment="right" w:leader="none"/></w:r><w:r><w:rPr><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr><w:t>Date</w:t></w:r>`})
+  ].join('');
+}
 
 /**
  * A whole form from a template: the numbered title (the number is written by Update guide), the print line, and the template's elements.
@@ -79,6 +109,6 @@ export function buildForm({template,id,label,title,facilitator=false},ctx){
   facilitator=facilitator||t.facilitator===true;
   const kind=LABELS.includes(label)?label:(t.kind||DEFAULT_LABEL);
   return formTitleBlock({id,label:kind,number:'',title,facilitator})
-    +printLine({copies:{n:1,per:'person'},orientation:'portrait'})
+    +printLine({copies:{n:1,per:'person'},orientation:t.orientation||'portrait'})
     +t.body(ctx);
 }

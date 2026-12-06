@@ -3,6 +3,7 @@
  * markup, gives every control a label a screen reader can say, and calls `onChange` with the new value as it changes. The words are the author's own, so they are only ever set as text.
  */
 import { el } from "./menubar.js";
+import { saveOut, savedNote } from "../../src/save-out.mjs";
 
 let counter = 0;
 /** A new id for a control, so its label can name it. @param {string} [prefix] */
@@ -122,12 +123,27 @@ export function tickGroup(doc, o) {
   return fs;
 }
 
-/** Give a file to the person: the browser's own download. @param {Document} doc @param {Uint8Array | string} data @param {string} name @param {string} type */
+/**
+ * Give a file to the person: saved where they choose in the computer's Save As window, or the browser's own download where the program has no
+ * such window (src/save-out.mjs). @param {Document} doc @param {Uint8Array | string} data @param {string} name @param {string} type
+ */
 export function give(doc, data, name, type) {
-  const url = URL.createObjectURL(new Blob([/** @type {BlobPart} */ (data)], { type }));
-  const a = el(doc, "a", { href: url, download: name, hidden: "" });
-  doc.body.append(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return saveOut(data, name, type, {
+    download: (bytes, file, kind) => {
+      const url = URL.createObjectURL(new Blob([/** @type {BlobPart} */ (bytes)], { type: kind }));
+      const a = el(doc, "a", { href: url, download: file, hidden: "" });
+      doc.body.append(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+    },
+  });
+}
+
+/**
+ * Say where a file went. `sentence` gets the words for the place ("as C:\...\file.csv", or "as \"file.csv\" in your downloads").
+ * @param {{ say: (message: string, bad?: boolean) => void }} S @param {any} got what give answered @param {string} file @param {(where: string) => string} sentence
+ */
+export function sayWhere(S, got, file, sentence) {
+  S.say(got.how === "cancelled" ? savedNote(got) : sentence(got.how === "saved" ? `as ${got.path}` : `as "${file}" in your downloads`));
 }

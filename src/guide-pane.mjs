@@ -37,9 +37,12 @@ import {destinationText} from './session-templates.mjs';
 import {mountTemplatesTool} from './guide-pane-templates.mjs';
 import {mountMaterialsTool} from './guide-pane-materials.mjs';
 import {mountDecksTool} from './guide-pane-decks.mjs';
+import {offered,savedNote} from './save-out.mjs';
 import {fingerprint,notesPrint,readMemory,writeMemory,recordFor,remember,slideBlocksIn,labelOf,planSlideUpdate,planSummary,operations,entriesAfter} from './slides-sync.mjs';
 
-const BUSY_IDS=['guide-leave-block','guide-bk-save','guide-bk-open','guide-upd-choose','guide-upd-which','guide-upd-all','guide-upd-none','guide-upd-go','guide-help-sample','guide-tab-guide','guide-tab-assess','guide-tab-workbook','guide-workbook-go','guide-sec-level-one','guide-sec-level-two','guide-sec-level-three','guide-item-go','guide-paste-go','guide-bank-go','guide-item-cancel','guide-item-start-two','guide-assess-edit','guide-retry','guide-start-go','guide-sample','guide-add-module','guide-add-lesson','guide-lib-save','guide-agenda-refresh','guide-agenda-download','guide-align-refresh','guide-ver-new','guide-ver-make','guide-tpl-apply','guide-tpl-save','guide-mat-runsheet','guide-mat-checklist','guide-mat-workbook','guide-deck-new','guide-deck-add','guide-deck-update','guide-deck-remove','guide-deck-up','guide-deck-down','guide-deck-print','guide-deck-text','guide-deck-link','guide-deck-forget','guide-slide-import','guide-block-go','guide-block-cancel','guide-update','guide-build-glance','guide-build-cues','guide-build-overview','guide-open-review','guide-refresh','guide-review-run','guide-review-back','guide-review-pdf','guide-edit-selected','guide-edit-save','guide-edit-cancel','guide-move-up','guide-move-down','guide-delete','guide-delete-yes','guide-delete-no','guide-add-standard','guide-add-appendix','guide-own-save','guide-pic-choose','guide-slides-choose','guide-slides-all','guide-slides-none','guide-slides-go','guide-look-apply','guide-el-add','guide-el-script','guide-el-text','guide-el-author'];
+// What the pane says while the program's page makes each export (it then says where the file went, at the foot of its window).
+export const EXPORT_WORDS=Object.freeze({word:'The Word file of the guide is being made.',pdf:'The PDF of the guide is being made. This takes a few seconds.',web:'The web page of the guide is being made.',template:'The Word template is being made.',stats:'Choose what goes in the file for PrismStatistics in the window that opens.',backup:'The backup is being made.'});
+const BUSY_IDS=['guide-leave-block','guide-bk-save','guide-bk-open','guide-upd-choose','guide-upd-which','guide-upd-all','guide-upd-none','guide-upd-go','guide-help-sample','guide-tab-guide','guide-tab-assess','guide-tab-workbook','guide-workbook-go','guide-export-go','guide-sec-level-one','guide-sec-level-two','guide-sec-level-three','guide-item-go','guide-paste-go','guide-bank-go','guide-item-cancel','guide-item-start-two','guide-assess-edit','guide-retry','guide-start-go','guide-sample','guide-add-module','guide-add-lesson','guide-lib-save','guide-agenda-refresh','guide-agenda-download','guide-align-refresh','guide-ver-new','guide-ver-make','guide-tpl-apply','guide-tpl-save','guide-mat-runsheet','guide-mat-checklist','guide-mat-workbook','guide-deck-new','guide-deck-add','guide-deck-update','guide-deck-remove','guide-deck-up','guide-deck-down','guide-deck-print','guide-deck-text','guide-deck-link','guide-deck-forget','guide-slide-import','guide-block-go','guide-block-cancel','guide-update','guide-build-glance','guide-build-cues','guide-build-overview','guide-open-review','guide-refresh','guide-review-run','guide-review-back','guide-review-pdf','guide-edit-selected','guide-edit-save','guide-edit-cancel','guide-move-up','guide-move-down','guide-delete','guide-delete-yes','guide-delete-no','guide-add-standard','guide-add-appendix','guide-own-save','guide-pic-choose','guide-slides-choose','guide-slides-all','guide-slides-none','guide-slides-go','guide-look-apply','guide-el-add','guide-el-script','guide-el-text','guide-el-author'];
 // What only a person can check. Review guide has the first; Accessibility (the document's own checks) has the other two.
 const CHECK_YOURSELF=[
   'Does each cue read sensibly when spoken aloud?'
@@ -710,7 +713,7 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     if(!ZipClass)throw new Error('The pane could not load what it needs to make the agenda. Close it, open it again from the ribbon, then try again.');
     const base64=await zipWorkbook(agendaFiles(a),ZipClass),name=agendaFileName(a.title);
     try{await adapter.openDocument(base64,name);status(`The agenda is open in a new Word window. Save it as "${name}", or any name you like.`);}
-    catch{adapter.offerDownload(base64,name);status(`Word could not open it for you, so it was downloaded as "${name}". Open it from your Downloads folder.`);}
+    catch{const got=await offered(adapter.offerDownload(base64,name));status(got?(got.how==='cancelled'?savedNote(got):`The agenda was made. ${savedNote(got,name)}`):`Word could not open it for you, so it was downloaded as "${name}". Open it from your Downloads folder.`);}
   }
   // -- timing and agenda
   function drawAgenda(){
@@ -1381,15 +1384,15 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     const title=String(await adapter.title()).trim()||plan?.guide?.title||'Guide';
     if(kind==='text'){
       const name=scriptFileName(title,'txt');
-      adapter.offerDownload(toBase64(new TextEncoder().encode(scriptText(screens,title))),name,'text/plain');
-      status(`The script was saved as "${name}" in your Downloads folder.`);
+      const got=await offered(adapter.offerDownload(toBase64(new TextEncoder().encode(scriptText(screens,title))),name,'text/plain'));
+      status(got?(got.how==='cancelled'?savedNote(got):`The script was made. ${savedNote(got,name)}`):`The script was saved as "${name}" in your Downloads folder.`);
       return;
     }
     const ZipClass=Zip||globalThis.JSZip;
     if(!ZipClass)throw new Error('The pane could not load what it needs to make the script. Close it, open it again from the ribbon, then try again.');
     const base64=await zipWorkbook(scriptFiles(screens,title),ZipClass),name=scriptFileName(title,'docx');
     try{await adapter.openDocument(base64,name);status(`The narration script is open in a new Word window. Save it as "${name}", or any name you like.`);}
-    catch{adapter.offerDownload(base64,name);status(`Word could not open it for you, so it was downloaded as "${name}". Open it from your Downloads folder.`);}
+    catch{const got=await offered(adapter.offerDownload(base64,name));status(got?(got.how==='cancelled'?savedNote(got):`The narration script was made. ${savedNote(got,name)}`):`Word could not open it for you, so it was downloaded as "${name}". Open it from your Downloads folder.`);}
   }
   // The storyboard as an OpenStage Author project, in a zip: nothing is changed in the document.
   async function sendToAuthor(){
@@ -1399,8 +1402,9 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     const ZipClass=Zip||globalThis.JSZip;
     if(!ZipClass)throw new Error('The pane could not load what it needs to make the project. Close it, open it again from the ribbon, then try again.');
     const base64=await zipWorkbook(authorProject(screens,{title}),ZipClass),name=authorZipName(title);
-    adapter.offerDownload(base64,name,'application/zip');
-    status(`${plural(screens.length,'screen')} sent: the project was saved as "${name}" in your Downloads folder. Unzip it, then open the folder that ends in .osproj in OpenStage Author. The notes file beside it lists everything else the storyboard says.`);
+    const got=await offered(adapter.offerDownload(base64,name,'application/zip'));
+    if(got?.how==='cancelled'){status(savedNote(got));return;}
+    status(`${plural(screens.length,'screen')} sent: ${got?.how==='saved'?`the project was saved as ${got.path}.`:`the project was saved as "${name}" in your Downloads folder.`} Unzip it, then open the folder that ends in .osproj in OpenStage Author. The notes file beside it lists everything else the storyboard says.`);
   }
   // The Start screen's choice of what is being made: a storyboard starts with its own look and without the facilitator's pages.
   function buildKinds(){
@@ -1433,7 +1437,7 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     $('guide-start-look').value=START_LOOK;
   }
   const chosenGuideLook=()=>GUIDE_LOOKS.find(l=>guideLookInputs.get(l.id)?.checked)?.id||'clearline';
-  const readLookForm=()=>({id:chosenGuideLook(),accent:$('guide-look-accent').value,organization:$('guide-look-org').value,header:!!$('guide-look-header').checked,copyright:$('guide-look-copyright').value,revised:$('guide-look-revised').value});
+  const readLookForm=()=>({id:chosenGuideLook(),accent:$('guide-look-accent').value,organization:$('guide-look-org').value,header:!!$('guide-look-header').checked,copyright:$('guide-look-copyright').value,revised:$('guide-look-revised').value,titlePage:!!$('guide-look-titlepage').checked,copyrightPage:!!$('guide-look-copyrightpage').checked});
   function drawLook(){
     $('guide-look-now').textContent=look
       ?`This guide uses the ${lookName(look.id)} look${look.accent?`, accent color ${look.accent}`:''}${look.header?', with a running header and footer':''}.`
@@ -1442,6 +1446,7 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     for(const l of GUIDE_LOOKS)guideLookInputs.get(l.id).checked=l.id===s.id;
     $('guide-look-accent').value=s.accent;$('guide-look-org').value=s.organization;$('guide-look-header').checked=s.header;
     $('guide-look-copyright').value=s.copyright;$('guide-look-revised').value=s.revised;
+    $('guide-look-titlepage').checked=s.titlePage;$('guide-look-copyrightpage').checked=s.copyrightPage;
   }
   // The workbook starts from the guide's look unless the author has already chosen one for it.
   function shareLookWithWorkbook(){
@@ -1788,8 +1793,9 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     }
     const tags=checkPdfTags(Uint8Array.from(atob(base64),ch=>ch.charCodeAt(0)));
     const name=pdfFileName(plan.guide.title);
-    adapter.offerDownload(base64,name,'application/pdf');
-    pdfMessage(tags.tagged==='yes'?'ok':'problem',`The PDF was saved as "${name}" in your downloads. ${tags.tagged==='yes'?'':'It was saved, but: '}${tags.message}`);
+    const got=await offered(adapter.offerDownload(base64,name,'application/pdf'));
+    if(got?.how==='cancelled'){pdfMessage('problem',savedNote(got));return;}
+    pdfMessage(tags.tagged==='yes'?'ok':'problem',`The PDF was saved ${got?.how==='saved'?`as ${got.path}`:`as "${name}" in your downloads`}. ${tags.tagged==='yes'?'':'It was saved, but: '}${tags.message}`);
   }
 
   // ---- assessments: sections and the items inside them
@@ -2185,7 +2191,9 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     if($('guide-wb-page-a4').checked)brand.pageSize='A4';
     const raw=String($('guide-wb-lines').value??'').trim();
     if(raw&&!/^\d$/.test(raw))throw new Error('Lines to write on must be a whole number from 0 to 6.');
-    return {familyId:chosenLook(),brand,lines:raw===''?3:Number(raw),layout:$('guide-wb-layout').value||'',scoreKey:!!$('guide-wb-score-key').checked};
+    return {familyId:chosenLook(),brand,lines:raw===''?3:Number(raw),layout:$('guide-wb-layout').value||'',scoreKey:!!$('guide-wb-score-key').checked,
+      // The title page and the copyright page the author turned on under Appearance.
+      front:look&&(look.titlePage||look.copyrightPage)?{titlePage:look.titlePage,copyrightPage:look.copyrightPage,look,date:new Date()}:null};
   }
   // The five layouts of the workbook (workbook-layouts.mjs): what is added around the guide's learner content, in words, beside the choice.
   function buildLayouts(){
@@ -2241,8 +2249,9 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
         await adapter.openDocument(base64,built.fileName);
         workbookMessage('ok',`The workbook is open in a new Word window. Save it as "${built.fileName}", or any name you like. ${checked}`);
       }catch{
-        adapter.offerDownload(base64,built.fileName);
-        workbookMessage('ok',`Word could not open it for you, so it was downloaded as "${built.fileName}". Open it from your Downloads folder. ${checked}`);
+        const got=await offered(adapter.offerDownload(base64,built.fileName));
+        if(got?.how==='cancelled')workbookMessage('problem',`The workbook was made, but ${savedNote(got).replace(/^N/,'n')} Make it again to save it. ${checked}`);
+        else workbookMessage('ok',got?`The workbook was made. ${savedNote(got,built.fileName)} ${checked}`:`Word could not open it for you, so it was downloaded as "${built.fileName}". Open it from your Downloads folder. ${checked}`);
       }
     }catch(e){workbookMessage('problem',(e&&e.message)||String(e));}
   }
@@ -2339,6 +2348,19 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
   $('guide-tab-assess').onclick=()=>act(async()=>{status('');show('assess',{moveFocus:true});await load();});
   $('guide-tab-workbook').onclick=()=>act(async()=>{status('');hideWorkbookMessages();show('workbook',{moveFocus:true});await load();});
   $('guide-workbook-go').onclick=()=>act(makeWorkbook);
+  // Export: the workbook is made here; the guide's own files are made in the program's page, as File > Save as... makes them (program/ui/app.js).
+  // In Word there is no program page to ask, so the list is not shown: Word's own File > Save As and Export do that.
+  const inProgram=()=>{const w=doc.defaultView;return !!(w&&w.parent&&w.parent!==w);};
+  $('guide-export-box').hidden=!inProgram();
+  $('guide-export-go').onclick=()=>act(async()=>{
+    const what=$('guide-export-what').value;
+    if(what==='workbook'){await makeWorkbook();return;}
+    if(!Object.hasOwn(EXPORT_WORDS,what))throw new Error('Choose what to make.');
+    if(!inProgram()){status('This is made in the window of the program, from its File menu.');return;}
+    const w=doc.defaultView;
+    w.parent.postMessage({type:'osg-run',command:'export',what},w.location.origin);
+    status(EXPORT_WORDS[what]);
+  });
   buildLooks();buildLayouts();$('guide-wb-layout').onchange=()=>{drawLayoutNote();saveLook();};$('guide-wb-score-key').onchange=saveLook;restoreLook();
   for(const id of ['guide-wb-org','guide-wb-accent','guide-wb-lines','guide-wb-print-color','guide-wb-print-gray','guide-wb-page-letter','guide-wb-page-a4'])$(id).onchange=saveLook;
   hideWorkbookMessages();

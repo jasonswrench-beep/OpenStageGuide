@@ -20,7 +20,7 @@ let pass=0,fail=0;
 const ok=(cond,what)=>{if(cond){pass++;console.log('PASS',what);}else{fail++;console.log('FAIL',what);}};
 
 // As the window starts it: its input stays open, and what it says on its output is what the window reads.
-const server=spawn(process.execPath,['scripts/project-server.mjs','--folder',GUIDES,'--port',String(PORT),'--exit-when-stdin-closes','--no-update-check'],{cwd:APP,stdio:['pipe','pipe','pipe']});
+const server=spawn(process.execPath,['scripts/project-server.mjs','--folder',GUIDES,'--port',String(PORT),'--exit-when-stdin-closes','--no-update-check'],{cwd:APP,env:{...process.env,OPENSTAGE_SAVE_WINDOW:'off'},stdio:['pipe','pipe','pipe']});
 let out='';
 server.stdout.on('data',d=>{out+=d;});
 await new Promise((res,rej)=>{server.stderr.on('data',d=>rej(new Error(String(d))));setTimeout(()=>rej(new Error('server did not start')),15000);const t=setInterval(()=>{if(/OPENSTAGE_READY/.test(out)){clearInterval(t);res();}},30);});

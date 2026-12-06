@@ -1,6 +1,7 @@
 // The Decks and slides tool of the guide pane (milestone 3 of the product spec of 2026-11-22): card decks that are edited, previewed on both sides and printed as an editable Word sheet,
 // and the slides of the session as a presentation file. The pure work is in session-decks.mjs, card-print.mjs and pptx-export.mjs; the pane's own helpers are handed in.
 import {readBlock,blockSpan} from './guide-model.mjs';
+import {offered,savedNote} from './save-out.mjs';
 import {cueBlock} from './guide-ooxml.mjs';
 import {DECK_TYPES,deckFromGuide,printModel,deckLine,slidesModel,deckTypeLabel} from './session-decks.mjs';
 import {activityBlocks,readSessions,sessionsText,emptySessions,saveDeck,removeDeck} from './session-record.mjs';
@@ -128,7 +129,7 @@ export function mountDecksTool({doc,$,adapter,act,status,state,Zip,record,keepOp
     const base64=await zipWorkbook(files,Z),name=deckFileName(d.title,d.paper);
     let how;
     try{await adapter.openDocument(base64,name);how=`It is open in a new Word window. Save it as "${name}", or any name you like.`;}
-    catch{adapter.offerDownload(base64,name);how=`Word could not open it for you, so it was downloaded as "${name}". Open it from your Downloads folder.`;}
+    catch{const got=await offered(adapter.offerDownload(base64,name));how=got?savedNote(got,name):`Word could not open it for you, so it was downloaded as "${name}". Open it from your Downloads folder.`;}
     await record({kind:'cards',name:`Card deck: ${d.title}`});
     status(`The print sheet is made on ${d.paper} paper, ${d.perPage} to a page.${over.length?` ${over.length===1?'One side is':`${over.length} sides are`} too full for that size: see the list under the card.`:''} ${how}`);
   }
@@ -191,10 +192,12 @@ export function mountDecksTool({doc,$,adapter,act,status,state,Zip,record,keepOp
     const model=slides(),Z=Zip||globalThis.JSZip;
     if(!Z)throw new Error('The pane could not load what it needs to make a presentation file. Close it, open it again, then try again.');
     const bytes=await pptxBytes(model,Z),name=pptxName(model.title);
-    adapter.offerDownload(toBase64(bytes),name,PPTX_TYPE);
+    const got=await offered(adapter.offerDownload(toBase64(bytes),name,PPTX_TYPE));
+    if(got?.how==='cancelled'){status(savedNote(got));return;}
     await record({kind:'slides',name:`Slides: ${model.title}`});
     const over=slideFit(model);
-    status(`The slides were downloaded as "${name}": ${model.slides.length} slides with speaker notes.${over.length?` ${over.length===1?'One slide is':`${over.length} slides are`} crowded: see the list.`:''} Open it from your Downloads folder.`);
+    const crowded=over.length?` ${over.length===1?'One slide is':`${over.length} slides are`} crowded: see the list.`:'';
+    status(got?.how==='saved'?`The slides were saved as ${got.path}: ${model.slides.length} slides with speaker notes.${crowded}`:`The slides were downloaded as "${name}": ${model.slides.length} slides with speaker notes.${crowded} Open it from your Downloads folder.`);
   }
 
   // ---- bringing changes back from a presentation (session-slide-import.mjs): the author ticks what to take, and only then is anything written

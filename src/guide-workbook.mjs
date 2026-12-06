@@ -11,6 +11,7 @@ import {allCues,cueById} from './guide-cues.mjs';
 import {esc,para,run} from './guide-ooxml.mjs';
 import {landscapeFlags} from './guide-forms.mjs';
 import {layoutById,layoutPages,participantPlan} from './workbook-layouts.mjs';
+import {frontWords,licenceLines,titlePageXml,copyrightPageXml,FRONT_SECTION} from './front-pages.mjs';
 
 // The looks the author can choose from: the five the product already has, each with a few words on what it is for.
 const LOOK_NOTES={clearline:'Spacious, one column.','editorial-study':'Reference style with serif headings.','practice-lab':'Numbered responses.','field-guide':'Step by step.','reflection-journal':'Prompt and response.'};
@@ -269,9 +270,10 @@ function prepare(source){
 const pageSize=effective=>{const a4=effective.pageSize==='A4';return {w:a4?11906:12240,h:a4?16838:15840,m:Math.round(effective.marginIn*1440)};};
 // A landscape section (a form printed landscape) has the page turned on its side and a footer of its own, whose page number sits at the wider page's right margin.
 // Only the first section's first page goes without a footer (the cover).
-const sectPr=(effective,{landscape=false,titlePg=true}={})=>{
+// A front page (the title page, the copyright page) is a section of its own, set out by `front` (src/front-pages.mjs) and with no footer.
+const sectPr=(effective,{landscape=false,titlePg=true,front=''}={})=>{
   const {w,h,m}=pageSize(effective),[pw,ph]=landscape?[h,w]:[w,h];
-  return `<w:sectPr><w:footerReference w:type="default" r:id="${landscape?'rIdFooterWide':'rIdFooter'}"/><w:pgSz w:w="${pw}" w:h="${ph}"${landscape?' w:orient="landscape"':''}/><w:pgMar w:top="${m}" w:right="${m}" w:bottom="${m}" w:left="${m}" w:header="720" w:footer="720" w:gutter="0"/>${titlePg?'<w:titlePg/>':''}</w:sectPr>`;
+  return `<w:sectPr><w:footerReference w:type="default" r:id="${landscape?'rIdFooterWide':'rIdFooter'}"/><w:pgSz w:w="${pw}" w:h="${ph}"${landscape?' w:orient="landscape"':''}/><w:pgMar w:top="${m}" w:right="${m}" w:bottom="${m}" w:left="${m}" w:header="720" w:footer="720" w:gutter="0"/>${front||(titlePg?'<w:titlePg/>':'')}</w:sectPr>`;
 };
 const field=(code,result)=>`<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${code} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>${result}</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
 // The footer: the organization's name and the title on the left, "Page X of Y" on the right.
@@ -356,7 +358,8 @@ const facilitatorTextsFrom=(paras,decisions)=>{
 // What the file may legitimately say more than once because the guide says it: the kept paragraphs, and the pages the workbook
 // writes from them (title, contents entries, learning objectives). A facilitator paragraph's words are only a leak when the
 // file holds them more often than these do.
-const allowedTextsFrom=(paras,decisions,result)=>[
+const allowedTextsFrom=(paras,decisions,result,frontLines=[])=>[
+  ...frontLines,
   ...paras.filter((p,i)=>decisions[i].keep).map(p=>clean(p.text)),
   result.title,'Participant workbook','Name:','Contents','Learning objectives',
   ...paras.filter((p,i)=>decisions[i].keep&&decisions[i].reason==='heading').map(p=>clean(p.text)),
@@ -393,7 +396,8 @@ export const MAX_WRITING_LINES=6;
 // look's own settings, as resolveWorkbookBrand takes them), lines (lines to write on after each question or activity, 0 to 6).
 // Returns {files:[{name,text|base64}],summary,facilitatorTexts,allowedTexts,title}.
 // `layout` is one of the five layouts of workbook-layouts.mjs (what the workbook adds around the guide's learner content); `scoreKey` adds the scoring words of the Assessment and Evidence layout.
-export function buildWorkbook(source,{familyId='clearline',brand={},lines=3,layout='',scoreKey=false}={},{DOMParserClass=globalThis.DOMParser,SerializerClass=globalThis.XMLSerializer}={}){
+// `front` turns on the title page and the copyright page (src/front-pages.mjs): {titlePage, copyrightPage, look:{organization,copyright,revised}, date}.
+export function buildWorkbook(source,{familyId='clearline',brand={},lines=3,layout='',scoreKey=false,front=null}={},{DOMParserClass=globalThis.DOMParser,SerializerClass=globalThis.XMLSerializer}={}){
   if(!Number.isInteger(lines)||lines<0||lines>MAX_WRITING_LINES)throw new Error(`Lines to write on must be a whole number from 0 to ${MAX_WRITING_LINES}.`);
   if(!layoutById(layout))throw new Error('Choose one of the five workbook layouts, or the guide as it is.');
   const look=resolveWorkbookBrand(familyId,brand);
@@ -422,7 +426,7 @@ export function buildWorkbook(source,{familyId='clearline',brand={},lines=3,layo
   const outBody=els(out.documentElement)[0];
   // A form printed landscape is a section of its own: `flags` says which paragraphs are in one.
   const flags=landscapeFlags(paras);
-  let landscapeNow=false,closedSections=0,usedLandscape=false;
+  let landscapeNow=false,usedLandscape=false;
   const fragment=xml=>els(new DOMParserClass().parseFromString(`<w:document ${NS}><w:body>${xml}</w:body></w:document>`,'application/xml').documentElement)[0];
   const append=xml=>{for(const n of els(fragment(xml)))outBody.appendChild(out.importNode(n,true));};
 
@@ -439,14 +443,23 @@ export function buildWorkbook(source,{familyId='clearline',brand={},lines=3,layo
     return para(style,begin+run(h.text)+(last?'<w:r><w:fldChar w:fldCharType="end"/></w:r>':''));
   }).join(''):'';
   const needBullets=result.objectives.length>0;
-  const pages=[
-    para(STYLE_IDS.guideTitle,run(title)),
-    para(WORKBOOK_ONLY_STYLES.subtitle,run('Participant workbook')),
-    para(STYLE_IDS.answerLine,run('Name:')),
-    para('Heading1',run('Contents'),'<w:pageBreakBefore/>'),
-    toc||para(null,run('The contents will list the modules and lessons.'))
-  ];
+  // The front pages. The organization is the workbook's own (its look's), or else the one typed under Appearance. The licence lines are those of the
+  // guide's Licence and permissions page, and only when the workbook keeps that page: they are kept content, so they may be said again here.
+  const wantTitle=!!front?.titlePage,wantCopyright=!!front?.copyrightPage;
+  const licenceKept=licenceLines(paras).filter(t=>paras.some((p,i)=>decisions[i].keep&&clean(p.text).replace(/\s+/g,' ')===t));
+  const words=wantTitle||wantCopyright?frontWords({title,kind:'Participant workbook',look:{...(front.look||{}),organization:effective.organizationName||front.look?.organization||''},licence:licenceKept,date:front.date||new Date(),language:source.language}):null;
+  const nameLine=para(STYLE_IDS.answerLine,run('Name:'));
+  const pages=wantTitle
+    ?[titlePageXml(words,{extra:nameLine}),`<w:p><w:pPr>${sectPr(effective,{front:FRONT_SECTION.title})}</w:pPr></w:p>`]
+    :[para(STYLE_IDS.guideTitle,run(title)),para(WORKBOOK_ONLY_STYLES.subtitle,run('Participant workbook')),nameLine,
+      // The plain cover, when only the copyright page is chosen, ends its own section so the copyright page has a page to itself.
+      ...(wantCopyright?[`<w:p><w:pPr>${sectPr(effective,{titlePg:true})}</w:pPr></w:p>`]:[])];
+  if(wantCopyright)pages.push(copyrightPageXml(words),`<w:p><w:pPr>${sectPr(effective,{front:FRONT_SECTION.copyright})}</w:pPr></w:p>`);
+  // After a front page's section break the contents is already on a new page, so it needs no page break of its own.
+  pages.push(para('Heading1',run('Contents'),wantTitle||wantCopyright?'':'<w:pageBreakBefore/>'),toc||para(null,run('The contents will list the modules and lessons.')));
   append(pages.join(''));
+  // The front pages' sections are closed already, so the guide's own sections never take the first page's missing footer.
+  let closedSections=wantCopyright?2:wantTitle?1:0;
 
   const objectivePages=()=>{
     if(!result.objectives.length)return '';
@@ -549,7 +562,7 @@ export function buildWorkbook(source,{familyId='clearline',brand={},lines=3,layo
   for(const m of media)files.push({name:m.name,base64:m.base64});
 
   return {files,title,workbookTitle:workbookTitle(title),fileName:workbookFileName(title),lookId:familyId,effective,lines,
-    facilitatorTexts:facilitatorTextsFrom(paras,decisions),allowedTexts:[...allowedTextsFrom(paras,decisions,result),...(layoutPart?.allowed||[])],
+    facilitatorTexts:facilitatorTextsFrom(paras,decisions),allowedTexts:[...allowedTextsFrom(paras,decisions,result,words?(wantCopyright?[...words.titlePage,...words.copyrightPage]:words.titlePage):[]),...(layoutPart?.allowed||[])],
     summary:summarize(paras)};
 }
 

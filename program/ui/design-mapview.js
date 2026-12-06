@@ -4,7 +4,7 @@
  * accreditation report as a table in the guide or a CSV file. A gap is said in words, and what to do about it is the author's.
  */
 import { el } from "./menubar.js";
-import { field, choice, tickGroup, button, row, note, table, give } from "./design-ui.js";
+import { field, choice, tickGroup, button, row, note, table, give, sayWhere } from "./design-ui.js";
 import { planMap, guideMap, mapSummaryText, mapTable, mapCsv } from "../../src/design-map.mjs";
 import { itemSlots, itemSlotsCsv } from "../../src/design-storyboard.mjs";
 import { ASSESSMENT_KINDS, nextId, removeAssessment } from "../../src/design-model.mjs";
@@ -65,7 +65,7 @@ export function mapPanel(S) {
     if (gaps.length || loose.length) box.append(el(doc, "ul", { class: "dd-issues", "aria-label": `What is missing from the ${map.kind === "plan" ? "plan" : "guide"}'s map` }, ...[...gaps, ...loose].map((g) => el(doc, "li", { text: g }))));
     const name = S.fileName();
     box.append(row(doc,
-      button(doc, "Save as CSV", () => { give(doc, mapCsv(map), `${safeFileName(name)} - course map (${map.kind === "plan" ? "plan" : "guide"}).csv`, "text/csv"); S.say("The course map was saved as a CSV file in your downloads. A spreadsheet opens it with its accents right."); }, { label: `Save the ${map.kind}'s course map as a CSV file`, small: true }),
+      button(doc, "Save as CSV", async () => { try { const file = `${safeFileName(name)} - course map (${map.kind === "plan" ? "plan" : "guide"}).csv`; sayWhere(S, await give(doc, mapCsv(map), file, "text/csv"), file, (where) => `The course map was saved ${where}. A spreadsheet opens it with its accents right.`); } catch (e) { S.say(e.message, true); } }, { label: `Save the ${map.kind}'s course map as a CSV file`, small: true }),
       button(doc, "Put it in the guide", async () => { try { await putTableInGuide(S, "Course map", mapTable(map)); } catch (e) { S.say(e.message, true); } }, { label: `Put the ${map.kind}'s course map in the guide`, small: true }),
     ));
     return box;
@@ -79,7 +79,7 @@ export function mapPanel(S) {
   const slots = el(doc, "section", { "aria-labelledby": "dd-slot-h" }, el(doc, "h4", { id: "dd-slot-h", text: "Item slots for OpenAssess" }));
   const n = itemSlots(d).length;
   slots.append(note(doc, n ? `${n} empty ${n === 1 ? "slot" : "slots"}, each tagged with its objective, level, module and lesson. In OpenAssess, choose Import, pick this file, and save the slots into a bank; each is an essay question with a placeholder stem, tagged "slot", for you to write.` : "No slots yet: give an assessment above a number of item slots, and the objectives it checks."));
-  slots.append(row(doc, button(doc, "Save item slots (CSV)", () => { try { give(doc, itemSlotsCsv(d), `${safeFileName(S.fileName())} - item slots.csv`, "text/csv"); S.say("The item slots were saved as a CSV file in your downloads, for OpenAssess's Import."); } catch (e) { S.say(e.message, true); } }, { disabled: !n })));
+  slots.append(row(doc, button(doc, "Save item slots (CSV)", async () => { try { const file = `${safeFileName(S.fileName())} - item slots.csv`; sayWhere(S, await give(doc, itemSlotsCsv(d), file, "text/csv"), file, (where) => `The item slots were saved ${where}, for OpenAssess's Import.`); } catch (e) { S.say(e.message, true); } }, { disabled: !n })));
   panel.append(slots);
   return panel;
 }

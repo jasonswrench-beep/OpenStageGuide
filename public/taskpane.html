@@ -345,6 +345,10 @@
 <input id="guide-look-copyright" type="text" autocomplete="off" maxlength="120">
 <label for="guide-look-revised">Revision date (optional, in the footer)</label>
 <input id="guide-look-revised" type="text" autocomplete="off" maxlength="40">
+<fieldset class="guide-audience"><legend>Front pages of the Word file and the workbook</legend>
+<label class="guide-check" for="guide-look-titlepage"><input id="guide-look-titlepage" type="checkbox"> A title page <span class="hint">The organization, the title, what the document is and the revision date, on a page of its own</span></label>
+<label class="guide-check" for="guide-look-copyrightpage"><input id="guide-look-copyrightpage" type="checkbox"> A copyright page <span class="hint">The copyright line above, the words of your Licence and permissions page, the revision date and the day the copy was made</span></label>
+</fieldset>
 <button id="guide-look-apply" type="button" class="primary">Apply this look</button>
 <p id="guide-look-note" class="hint" role="status" aria-live="polite"></p>
 </details>
@@ -928,7 +932,22 @@ a. True
 <p id="guide-workbook-ok" role="status" class="guide-ok" hidden></p>
 </div>
 <button id="guide-workbook-go" type="button" class="primary">Make the workbook</button>
-<p class="hint">The workbook is a separate Word file. In Word it opens in a new window, where you save it; in the OpenStage Guide program it is saved to your downloads. A leak check runs first; if it finds anything meant for the facilitator, the workbook is not made.</p>
+<p class="hint">The workbook is a separate Word file. In Word it opens in a new window, where you save it; in the OpenStage Guide program a Save window opens, where you choose the place and the name. A leak check runs first; if it finds anything meant for the facilitator, the workbook is not made.</p>
+<div id="guide-export-box" class="guide-export" hidden>
+<h2>Export</h2>
+<label for="guide-export-what">What to make</label>
+<select id="guide-export-what">
+<option value="workbook">Participant workbook (Word)</option>
+<option value="word">Facilitator guide (Word)</option>
+<option value="pdf">Facilitator guide (PDF)</option>
+<option value="web">Facilitator guide (web page)</option>
+<option value="template">Word template with the guide's styles</option>
+<option value="stats">File for PrismStatistics</option>
+<option value="backup">Backup copy of the guide</option>
+</select>
+<button id="guide-export-go" type="button">Export...</button>
+<p class="hint">Each opens a Save window, where you choose the place and the name. File &gt; Where files are saved shows where your guides and their backup copies are kept.</p>
+</div>
 <details id="guide-workbook-checks-box" hidden><summary>What was checked in the workbook</summary>
 <p class="hint">These checks are not Word's own Accessibility Checker and not a screen-reader test. They do not stop the workbook: you can fix what they find in the copy.</p>
 <h3>To fix</h3><ul id="guide-workbook-fix" class="guide-issues"></ul>

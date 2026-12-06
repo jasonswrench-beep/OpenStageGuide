@@ -6,7 +6,9 @@ import JSZip from 'jszip';
 import {DOMParser,XMLSerializer} from '@xmldom/xmldom';
 import {createDemoAdapter} from '../src/guide-word.mjs';
 import {startGuide,para,run} from '../src/guide-ooxml.mjs';
-import {docxFromPackage,readDocxStyles,bodyWithContents,withContentsStyles,withSection,DOCX_LIMITS} from '../src/guide-docx.mjs';
+import {docxFromPackage,readDocxStyles,bodyWithContents,withContentsStyles,withSection,DOCX_LIMITS,frontOfGuide,NO_RIGHTS_NOTE} from '../src/guide-docx.mjs';
+import {licenceBody} from '../src/guide-reference.mjs';
+import {frontWords,titlePageXml,copyrightPageXml} from '../src/front-pages.mjs';
 import {listStyles} from '../src/guide-styles-edit.mjs';
 
 const io={parse:xml=>new DOMParser().parseFromString(xml,'application/xml'),serialize:el=>new XMLSerializer().serializeToString(el)};
@@ -223,4 +225,68 @@ test('a theme that inflates to more than the cap is left out (its fonts are not 
   const good=await readDocxStyles(await docxWith({'[Content_Types].xml':'<Types/>','word/styles.xml':STYLES_OK,'word/theme/theme1.xml':goodTheme}),JSZip,io);
   assert.deepEqual(good.themeFonts,{major:'Cambria',minor:'Calibri'});
   assert.equal(good.stylesXml,STYLES_OK);
+});
+
+// ---- the title page and the copyright page, turned on under Appearance (src/front-pages.mjs)
+const DAY=new Date(2026,11,6,12);
+const bodyParas=doc=>Array.from(doc.getElementsByTagNameNS(W,'body')[0].getElementsByTagNameNS(W,'p')).map(p=>Array.from(p.getElementsByTagNameNS(W,'t')).map(t=>t.textContent).join(''));
+async function frontDoc(a,front,extra={}){
+  const bytes=await docxFromPackage(await a.sourcePackage(),JSZip,io,{entries:a.exportState().paragraphs,title:'A guide',front:{date:DAY,...front},...extra});
+  return wellFormed(await text(await open(bytes),'word/document.xml'));
+}
+
+test('without the front pages chosen, the Word file is the guide as it was, and a handout pack never has them',async()=>{
+  const a=await standardGuide();
+  const plain=await text(await open(await docxFromPackage(await a.sourcePackage(),JSZip,io,{entries:a.exportState().paragraphs,title:'A guide'})),'word/document.xml');
+  const off=await frontDoc(a,{titlePage:false,copyrightPage:false});
+  assert.equal(new XMLSerializer().serializeToString(off).replace(/^<\?xml[^>]*\?>\s*/,''),plain.replace(/^<\?xml[^>]*\?>\s*/,''));
+  assert.equal(frontOfGuide(a.exportState().paragraphs,{}).xml,'');
+});
+
+test('the title page takes the guide\'s own title paragraph and its "Facilitator guide" line, and the copyright page follows on a page of its own',async()=>{
+  const a=await standardGuide();
+  const doc=await frontDoc(a,{titlePage:true,copyrightPage:true,look:{organization:'Acme Learning',copyright:'© 2026 Acme Learning',revised:'1 December 2026'}});
+  const ps=bodyParas(doc);
+  assert.deepEqual(ps.slice(0,5),['Acme Learning','A guide','Facilitator guide','Revised 1 December 2026','']);
+  assert.deepEqual(ps.slice(5,11),['A guide','Facilitator guide','Acme Learning','© 2026 Acme Learning','Revised 1 December 2026','This copy was made on December 6, 2026.']);
+  assert.equal(ps.filter(t=>t==='A guide').length,2,'the title is not written a third time: the guide\'s own title paragraph moved onto the title page');
+  assert.equal(ps.filter(t=>t==='Facilitator guide').length,2);
+  assert.equal(ps[12],'Acknowledgements','the guide goes on after the copyright page');
+  const s=Array.from(doc.getElementsByTagNameNS(W,'sectPr'));
+  const v=x=>x.getElementsByTagNameNS(W,'vAlign')[0]?.getAttributeNS(W,'val');
+  assert.deepEqual(s.slice(0,2).map(v),['center','bottom']);
+  assert.deepEqual(s.slice(0,2).map(x=>x.getElementsByTagNameNS(W,'titlePg').length),[1,1],'no header or footer on the front pages');
+  // vAlign comes before titlePg, as the schema has it.
+  for(const x of s.slice(0,2)){const names=Array.from(x.childNodes).filter(n=>n.nodeType===1).map(n=>n.localName);assert.ok(names.indexOf('vAlign')<names.indexOf('titlePg'));}
+  const ack=Array.from(doc.getElementsByTagNameNS(W,'p')).find(p=>/Acknowledgements/.test(p.textContent));
+  assert.equal(ack.getElementsByTagNameNS(W,'pageBreakBefore').length,0,'after the section break the next page needs no page break of its own');
+});
+
+test('the copyright page quotes the guide\'s Licence and permissions page, and says so plainly when the guide states no rights',async()=>{
+  const a=await standardGuide();
+  const none=bodyParas(await frontDoc(a,{copyrightPage:true}));
+  assert.ok(none.includes(NO_RIGHTS_NOTE));
+  await a.insert(()=>licenceBody({licence:'all-rights',holder:'Acme Learning',year:'2026'}),{where:'after',after:(await a.paragraphs()).length-1,select:'last',spare:false});
+  const ps=bodyParas(await frontDoc(a,{copyrightPage:true}));
+  const words='© 2026 Acme Learning. All rights reserved. No part of this guide may be copied, shared or changed without the written permission of Acme Learning.';
+  assert.ok(!ps.includes(NO_RIGHTS_NOTE));
+  assert.equal(ps.filter(t=>t===words).length,2,'on the copyright page, and still on the licence page itself');
+});
+
+test('the front pages come through with a running header and footer: the guide\'s sections take them, the front pages show none',async()=>{
+  const a=await standardGuide();
+  const doc=await frontDoc(a,{titlePage:true,copyrightPage:true},{layout:{header:'title',footer:'plain'}});
+  const s=Array.from(doc.getElementsByTagNameNS(W,'sectPr'));
+  assert.ok(s.every(x=>x.getElementsByTagNameNS(W,'footerReference').length===1));
+  assert.deepEqual(s.map(x=>x.getElementsByTagNameNS(W,'titlePg').length),[1,1,0]);
+});
+
+test('the front pages write each paragraph\'s properties in the order the Word schema has them (the spacing before the alignment)',()=>{
+  const words=frontWords({title:'A guide',kind:'Facilitator guide',look:{organization:'Acme',copyright:'© 2026 Acme',revised:'May 2026'},date:DAY});
+  const order=['pStyle','keepNext','keepLines','pageBreakBefore','pBdr','tabs','spacing','ind','jc'];
+  for(const xml of [titlePageXml(words),copyrightPageXml(words)])
+    for(const ppr of xml.match(/<w:pPr>[\s\S]*?<\/w:pPr>/g)){
+      const names=[...ppr.matchAll(/<w:(\w+)[ />]/g)].map(m=>m[1]).filter(n=>order.includes(n));
+      assert.deepEqual(names,[...names].sort((x,y)=>order.indexOf(x)-order.indexOf(y)),ppr);
+    }
 });
