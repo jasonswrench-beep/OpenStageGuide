@@ -30,7 +30,7 @@ import {guideAgenda,agendaSummary,agendaFiles,agendaFileName,hasPhases,START_TIM
 import {alignment,alignmentSummary} from './guide-alignment.mjs';
 import {readVersions,writeVersions,lessonList,lessonKey,newVersion,toggleLesson,moveLesson,versionAgenda,versionSummary,parseTarget} from './guide-versions.mjs';
 import {STARTER_ACTIVITIES,STORE_KEY as LIBRARY_KEY,blockFromEntry,entryFromBlock,cleanMine,addMine,removeMine,matches as libraryMatches} from './activity-library.mjs';
-import {AGENDA_START_KEY,LOOK_KEY} from './program-settings.mjs';
+import {AGENDA_START_KEY,LOOK_KEY,FACILITATOR_KEY} from './program-settings.mjs';
 import {CATALOG_ENTRIES} from './session-text.mjs';
 import {PHASES} from './session-catalog.mjs';
 import {destinationText} from './session-templates.mjs';
@@ -42,7 +42,7 @@ import {fingerprint,notesPrint,readMemory,writeMemory,recordFor,remember,slideBl
 
 // What the pane says while the program's page makes each export (it then says where the file went, at the foot of its window).
 export const EXPORT_WORDS=Object.freeze({word:'The Word file of the guide is being made.',pdf:'The PDF of the guide is being made. This takes a few seconds.',web:'The web page of the guide is being made.',template:'The Word template is being made.',stats:'Choose what goes in the file for PrismStatistics in the window that opens.',backup:'The backup is being made.'});
-const BUSY_IDS=['guide-leave-block','guide-bk-save','guide-bk-open','guide-upd-choose','guide-upd-which','guide-upd-all','guide-upd-none','guide-upd-go','guide-help-sample','guide-tab-guide','guide-tab-assess','guide-tab-workbook','guide-workbook-go','guide-export-go','guide-sec-level-one','guide-sec-level-two','guide-sec-level-three','guide-item-go','guide-paste-go','guide-bank-go','guide-item-cancel','guide-item-start-two','guide-assess-edit','guide-retry','guide-start-go','guide-sample','guide-add-module','guide-add-lesson','guide-lib-save','guide-agenda-refresh','guide-agenda-download','guide-align-refresh','guide-ver-new','guide-ver-make','guide-tpl-apply','guide-tpl-save','guide-mat-runsheet','guide-mat-checklist','guide-mat-workbook','guide-deck-new','guide-deck-add','guide-deck-update','guide-deck-remove','guide-deck-up','guide-deck-down','guide-deck-print','guide-deck-text','guide-deck-link','guide-deck-forget','guide-slide-import','guide-block-go','guide-block-cancel','guide-update','guide-build-glance','guide-build-cues','guide-build-overview','guide-open-review','guide-refresh','guide-review-run','guide-review-back','guide-review-pdf','guide-edit-selected','guide-edit-save','guide-edit-cancel','guide-move-up','guide-move-down','guide-delete','guide-delete-yes','guide-delete-no','guide-add-standard','guide-add-appendix','guide-own-save','guide-pic-choose','guide-slides-choose','guide-slides-all','guide-slides-none','guide-slides-go','guide-look-apply','guide-el-add','guide-el-script','guide-el-text','guide-el-author'];
+const BUSY_IDS=['guide-leave-block','guide-bk-save','guide-bk-open','guide-upd-choose','guide-upd-which','guide-upd-all','guide-upd-none','guide-upd-go','guide-help-sample','guide-tab-guide','guide-tab-assess','guide-tab-workbook','guide-tab-facilitator','guide-workbook-go','guide-fg-go','guide-fg-appearance','guide-export-go','guide-sec-level-one','guide-sec-level-two','guide-sec-level-three','guide-item-go','guide-paste-go','guide-bank-go','guide-item-cancel','guide-item-start-two','guide-assess-edit','guide-retry','guide-start-go','guide-sample','guide-add-module','guide-add-lesson','guide-lib-save','guide-agenda-refresh','guide-agenda-download','guide-align-refresh','guide-ver-new','guide-ver-make','guide-tpl-apply','guide-tpl-save','guide-mat-runsheet','guide-mat-checklist','guide-mat-workbook','guide-deck-new','guide-deck-add','guide-deck-update','guide-deck-remove','guide-deck-up','guide-deck-down','guide-deck-print','guide-deck-text','guide-deck-link','guide-deck-forget','guide-slide-import','guide-block-go','guide-block-cancel','guide-update','guide-build-glance','guide-build-cues','guide-build-overview','guide-open-review','guide-refresh','guide-review-run','guide-review-back','guide-review-pdf','guide-edit-selected','guide-edit-save','guide-edit-cancel','guide-move-up','guide-move-down','guide-delete','guide-delete-yes','guide-delete-no','guide-add-standard','guide-add-appendix','guide-own-save','guide-pic-choose','guide-slides-choose','guide-slides-all','guide-slides-none','guide-slides-go','guide-look-apply','guide-el-add','guide-el-script','guide-el-text','guide-el-author'];
 // What only a person can check. Review guide has the first; Accessibility (the document's own checks) has the other two.
 const CHECK_YOURSELF=[
   'Does each cue read sensibly when spoken aloud?'
@@ -123,7 +123,7 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     // With a tool open, a screen the pane moves to by itself (Review from "Keep it tidy", the sample guide, the end of Start) is
     // that screen's own tool, so the strip and the screen never say different things.
     if(tool){
-      const own={assess:'assessments',workbook:'participantWorkbook',review:'reviewGuide',help:'help'}[which];
+      const own={assess:'assessments',workbook:'participantWorkbook',facilitator:'facilitatorGuide',review:'reviewGuide',help:'help'}[which];
       // Accessibility is the Review screen with only the document's checks (see review()), so that screen is its own too.
       if(own&&tool!==own&&!(which==='review'&&tool==='accessibility'))setTool(own);
       else if(which==='build'&&toolFor(tool).kind!=='guide')setTool('openDesigner');
@@ -132,14 +132,16 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     $('guide-build').hidden=which!=='build';
     $('guide-assess').hidden=which!=='assess';
     $('guide-workbook').hidden=which!=='workbook';
+    $('guide-facilitator').hidden=which!=='facilitator';
     $('guide-review').hidden=which!=='review';
     $('guide-help').hidden=which!=='help';
     // The switch between the Guide, Assessments and Workbook screens shows on those three screens only, and not at all while a tool
     // is open: the ribbon (or "More tools") is how the author moves between them then.
-    $('guide-switch').hidden=!!tool||(which!=='build'&&which!=='assess'&&which!=='workbook');
+    $('guide-switch').hidden=!!tool||(which!=='build'&&which!=='assess'&&which!=='workbook'&&which!=='facilitator');
     $('guide-tab-guide').setAttribute('aria-pressed',String(which==='build'));
     $('guide-tab-assess').setAttribute('aria-pressed',String(which==='assess'));
     $('guide-tab-workbook').setAttribute('aria-pressed',String(which==='workbook'));
+    $('guide-tab-facilitator').setAttribute('aria-pressed',String(which==='facilitator'));
     paintTool();
     if(moveFocus)focus(headingFor(which));
   }
@@ -170,7 +172,7 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
   // Where the focus goes when a screen opens: its own heading, or the tool's name when the tool has no heading of its own.
   function headingFor(which){
     if(tool&&which==='build'){const t=toolFor(tool);return t.titlebar?'guide-build-heading':'tool-title';}
-    return {start:'guide-start-heading',build:'guide-build-heading',assess:'guide-assess-heading',workbook:'guide-workbook-heading',review:'guide-review-heading',help:'guide-help-heading'}[which];
+    return {start:'guide-start-heading',build:'guide-build-heading',assess:'guide-assess-heading',workbook:'guide-workbook-heading',facilitator:'guide-facilitator-heading',review:'guide-review-heading',help:'guide-help-heading'}[which];
   }
   // The block form serves two tools and the module form a third: whatever the pane is asked to focus, the tool that has it is open.
   function ensureTool(ids,fallback){
@@ -199,6 +201,7 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     if(!plan.guide.isGuide){show('start',{moveFocus:true});return;}
     if(t.kind==='guide'){applyPreset(t);show('build',{moveFocus:true});return;}
     if(t.screen==='workbook')hideWorkbookMessages();
+    if(t.screen==='facilitator')drawFacilitator();
     show(t.screen,{moveFocus:true});
   }
 
@@ -2232,6 +2235,49 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     $('guide-wb-layout').value=layoutById(saved.layout)?String(saved.layout||''):'';
     drawLayoutNote();
   }
+  // ---- the Facilitator guide screen (only in the program): the guide as a file of its own, with the front pages, paper and color chosen here
+  const workbookAsPdf=()=>inProgram()&&!!$('guide-wb-format-pdf').checked;
+  // The front pages' choices are the look's (Look & pages): the screen shows the look's, and a change here is kept in the look.
+  function drawFacilitator(){
+    const s=look||cleanLook(null);
+    $('guide-fg-titlepage').checked=s.titlePage;$('guide-fg-copyrightpage').checked=s.copyrightPage;
+    $('guide-fg-org').value=s.organization;$('guide-fg-copyright').value=s.copyright;$('guide-fg-revised').value=s.revised;
+    $('guide-fg-look').textContent=look?`The guide is made in the ${lookName(look.id)} look${look.accent?`, accent color ${look.accent}`:''}${look.header?', with a running header and footer':''}.`:'The guide has no look of its own yet, so it is made in the standard styles.';
+    let saved=null;try{saved=JSON.parse(storage?.getItem(FACILITATOR_KEY)||'null');}catch{saved=null;}
+    if(saved&&typeof saved==='object'){
+      $('guide-fg-print-gray').checked=!!saved.gray;$('guide-fg-print-color').checked=!saved.gray;
+      $('guide-fg-page-a4').checked=!!saved.a4;$('guide-fg-page-letter').checked=!saved.a4;
+      const f=['word','pdf','web'].includes(saved.format)?saved.format:'word';
+      for(const id of ['word','pdf','web'])$(`guide-fg-format-${id}`).checked=id===f;
+    }
+    $('guide-fg-note').hidden=true;
+  }
+  async function makeFacilitator(){
+    $('guide-fg-note').hidden=true;
+    if(!inProgram()){status('The facilitator guide is made in the window of the program. In Word, the guide is the Word file already.');return;}
+    const what=['word','pdf','web'].find(id=>$(`guide-fg-format-${id}`).checked)||'word';
+    const paper={size:$('guide-fg-page-a4').checked?'A4':'Letter',gray:!!$('guide-fg-print-gray').checked};
+    try{storage?.setItem(FACILITATOR_KEY,JSON.stringify({gray:paper.gray,a4:paper.size==='A4',format:what}));}catch{/* nothing remembered is no harm */}
+    const front={titlePage:!!$('guide-fg-titlepage').checked,copyrightPage:!!$('guide-fg-copyrightpage').checked,
+      organization:$('guide-fg-org').value,copyright:$('guide-fg-copyright').value,revised:$('guide-fg-revised').value};
+    // Kept in the look, so Look & pages, the workbook and File > Save as... all use the same choices. When the running footer shows the organization,
+    // the copyright line or the revision date, the look is applied again so the footer says the new words; otherwise only the stored choices change.
+    if(look){
+      const next=cleanLook({...look,...front});
+      const footerChanged=look.header&&(next.organization!==look.organization||next.copyright!==look.copyright||next.revised!==look.revised);
+      if(JSON.stringify(next)!==JSON.stringify(look)){
+        if(footerChanged)await applyLookTo(next);
+        else{const text=JSON.stringify(next);await adapter.setLook?.(text);look=next;lookRaw=text;drawLook();}
+      }
+    }
+    const w=doc.defaultView;
+    // The program reads the look as it is now; `front` is sent too, for a guide that has no look of its own to keep the choices in.
+    w.parent.postMessage({type:'osg-run',command:'export',what,paper,front},w.location.origin);
+    const kind={word:'Word file',pdf:'PDF',web:'web page'}[what];
+    $('guide-fg-note').textContent=`The facilitator guide is being made as a ${kind}${paper.size==='A4'?', on A4':''}${paper.gray?', in black and white':''}${front.titlePage||front.copyrightPage?`, with ${front.titlePage&&front.copyrightPage?'a title page and a copyright page':front.titlePage?'a title page':'a copyright page'}`:''}. Choose where to save it in the Save window.`;
+    $('guide-fg-note').hidden=false;
+    status(EXPORT_WORDS[what]);
+  }
   async function makeWorkbook(){
     hideWorkbookMessages();
     try{
@@ -2244,6 +2290,20 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
       // The file is checked before it is offered. If anything meant for the facilitator is in it, it is not offered.
       const leak=leakCheck({files:built.files,facilitatorTexts:built.facilitatorTexts,allowedTexts:built.allowedTexts,expectedTitle:built.workbookTitle},{DOMParserClass:parser});
       if(!leak.passed){workbookMessage('problem',`The workbook was not made, because its check found a problem. ${leak.summary}`);return;}
+      // As a PDF (only in the program): the program prints the same checked files from their print version (src/workbook-print.mjs), so the PDF
+      // holds what the Word file would. The structure and print checks below are of the Word file's parts, which the PDF is made from.
+      if(workbookAsPdf()){
+        const pdf=await adapter.workbookPdf({files:built.files,workbookTitle:built.workbookTitle,effective:built.effective,language:built.language,front:built.front});
+        const name=built.fileName.replace(/\.docx$/i,'.pdf');
+        const structure=workbookStructure(built.files,{DOMParserClass:parser}),print=printCheck(built.effective,{lines:built.lines});
+        showWorkbookChecks(structure,print);
+        try{await materials?.record({kind:'workbook',name:`Participant workbook (PDF)${choices.layout?` (${layoutById(choices.layout).label})`:''}`});}catch{/* the PDF is made all the same */}
+        const got=await offered(adapter.offerDownload(pdf,name,'application/pdf'));
+        const checkedPdf=`Leak check passed: nothing meant for the facilitator is in the file. ${leftText(built.summary)}`;
+        if(got?.how==='cancelled')workbookMessage('problem',`The workbook's PDF was made, but ${savedNote(got).replace(/^N/,'n')} Make it again to save it. ${checkedPdf}`);
+        else workbookMessage('ok',`The workbook was made as a PDF. ${got?savedNote(got,name):`It was downloaded as "${name}".`} ${checkedPdf}`);
+        return;
+      }
       const base64=await zipWorkbook(built.files,ZipClass);
       // The structure rules and the print check do not stop the workbook: what they find can be fixed in the copy.
       const structure=workbookStructure(built.files,{DOMParserClass:parser}),print=printCheck(built.effective,{lines:built.lines});
@@ -2358,6 +2418,12 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
   // In Word there is no program page to ask, so the list is not shown: Word's own File > Save As and Export do that.
   const inProgram=()=>{const w=doc.defaultView;return !!(w&&w.parent&&w.parent!==w);};
   $('guide-export-box').hidden=!inProgram();
+  // The Facilitator guide screen and the workbook's PDF are the program's: in Word the guide is the Word file, and Word makes its PDFs.
+  $('guide-tab-facilitator').hidden=!inProgram();
+  $('guide-wb-format-box').hidden=!inProgram();
+  $('guide-tab-facilitator').onclick=()=>act(async()=>{status('');await load();drawFacilitator();show('facilitator',{moveFocus:true});});
+  $('guide-fg-go').onclick=()=>act(makeFacilitator);
+  $('guide-fg-appearance').onclick=()=>act(()=>openToolScreen('appearance'));
   $('guide-export-go').onclick=()=>act(async()=>{
     const what=$('guide-export-what').value;
     if(what==='workbook'){await makeWorkbook();return;}

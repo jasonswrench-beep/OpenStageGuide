@@ -15,7 +15,7 @@ import {makeContext} from './guide-ooxml.mjs';
 export const REMOTE_METHODS=Object.freeze([
   'paragraphs','title','setTitle','customCues','setCustomCues','getLook','setLook','slideMemory','setSlideMemory','versionMemory','setVersionMemory',
   'formSettings','setFormSettings','sessions','setSessions','applyLook','setHeaderFooter','cursorIndex','plainLineAfter','go','deleteRange','moveRange','applyEdits',
-  'reviewParts','sourcePackage','refreshFields','captureFile','exportPdf','keepPaneOpen','pickFiles','insert','ready','status','flush'
+  'reviewParts','sourcePackage','refreshFields','captureFile','exportPdf','workbookPdf','keepPaneOpen','pickFiles','insert','ready','status','flush'
 ]);
 
 // The ordinary downloads of a page: what the add-in's Word adapter does when Word cannot open a file.

@@ -36,6 +36,14 @@ export function cleanLook(raw){
   };
 }
 export const parseLook=text=>{try{return cleanLook(JSON.parse(text));}catch{return cleanLook(null);}};
+// The stored look with the front pages' choices the Facilitator guide screen sent over it (a guide with no look of its own has nowhere to keep them).
+// Only those five choices are taken from `front`; everything is cleaned as a stored look is.
+export const FRONT_CHOICES=Object.freeze(['titlePage','copyrightPage','organization','copyright','revised']);
+export function lookWithFront(text,front){
+  const base=parseLook(text);
+  if(!front||typeof front!=='object'||Array.isArray(front))return base;
+  return cleanLook({...base,...Object.fromEntries(FRONT_CHOICES.filter(k=>Object.hasOwn(front,k)).map(k=>[k,front[k]]))});
+}
 // The grey a "print in black and white" setting turns a color into (the usual weights of red, green and blue), as a color.
 const greyOf=color=>{
   const n=parseInt(color.slice(1),16),v=Math.round(0.299*(n>>16&255)+0.587*(n>>8&255)+0.114*(n&255)).toString(16).padStart(2,'0');

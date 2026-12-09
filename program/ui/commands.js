@@ -56,6 +56,7 @@ export const TOOL_ICONS = {
   deliveryVersions: "layers",
   appearance: "palette",
   generateMaterials: "file-stack",
+  facilitatorGuide: "book-open-check",
   participantWorkbook: "book-open",
   saveBackup: "archive",
   restoreBackup: "archive-restore",

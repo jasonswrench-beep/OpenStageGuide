@@ -25,7 +25,7 @@ export const GROUPS=Object.freeze([
 
 // The menus of the standalone program (program/ui/commands.js). The ribbon above had to be seven groups of three because of Word, and the program is not
 // bound by that: its menus are grouped by the work they are for, from the author's list of 2026-11-14, and a tool may be in a menu of its own
-// (Slides, Assessment). Four of the tools below exist only in the program (PROGRAM_TOOLS): they open an existing panel set up for one job, or the Add module
+// (Slides, Assessment). Some of the tools below exist only in the program (PROGRAM_TOOLS): they open an existing panel set up for one job, or the Add module
 // form's lesson half, or half of Review guide. Save and Restore a backup are in File and Help is in Help, as before.
 export const PROGRAM_MENUS=Object.freeze([
   {id:'start',label:'Start',tools:['openDesigner','courseSettings','courseOutline','sessionTemplates']},
@@ -35,7 +35,7 @@ export const PROGRAM_MENUS=Object.freeze([
   {id:'assessment',label:'Assessment',tools:['assessments','learningAlignment']},
   {id:'elearning',label:'eLearning',tools:['eLearningScreens','eLearningCues']},
   {id:'check',label:'Check & Plan',tools:['reviewGuide','timingAndAgenda','accessibility']},
-  {id:'make',label:'Make',tools:['deliveryVersions','appearance','generateMaterials','sessionMaterials','sessionDecks','referencePages','layout','participantWorkbook']}
+  {id:'make',label:'Make',tools:['deliveryVersions','appearance','generateMaterials','sessionMaterials','sessionDecks','referencePages','layout','facilitatorGuide','participantWorkbook']}
 ]);
 
 // The pieces of the Guide screen that a tool can show on its own. Anything not listed for a tool is hidden while it is open.
@@ -117,12 +117,17 @@ export const TOOLS=Object.freeze(Object.fromEntries([
 
 // The tools only the program has. They are not in the ribbon's list (TOOLS, TOOL_IDS and GROUPS stay the add-in's twenty-one in seven groups of three).
 export const PROGRAM_TOOLS=Object.freeze(Object.fromEntries([
+  // The facilitator guide as a file of its own, with the same kind of choices as the workbook (asked for on 2026-12-08). Only in the program: in Word the
+  // guide is the Word file already.
+  tool('facilitatorGuide',{label:'Facilitator Guide',icon:'FacilitatorGuide',group:'make',kind:'screen',screen:'facilitator',ownHeading:true,
+    title:'Facilitator guide',note:'The whole guide, for the facilitator, as a Word file, a PDF or a web page.',
+    tip:'Make the facilitator guide as a Word file, a PDF or a web page, with its title page and copyright page, on Letter or A4, in color or black and white.',related:['appearance','participantWorkbook','layout']}),
   tool('sessionTemplates',{label:'Session Templates',icon:'SessionTemplates',group:'start',kind:'guide',part:'add',sections:['guide-sec-templates'],selected:true,
     title:'Session templates',note:'Ready-made lessons: preview one, then put a copy in your guide. Save a lesson of your own as a template.',
     tip:'Browse ready-made sessions by purpose and length, preview the agenda and materials of one, put a copy of it into your guide as a lesson or a module, and save a lesson of your own as a template.',related:['addModule','addLesson','activityLibrary','timingAndAgenda']}),
   tool('sessionMaterials',{label:'Session Materials',icon:'SessionMaterials',group:'make',kind:'guide',part:'look',sections:['guide-sec-materials'],selected:true,
     title:'Session materials',note:'A run sheet and a preparation checklist from the guide, and what has been made with whether the guide has changed since.',
-    tip:'Make a run sheet with clock times, steps, supplies and debrief prompts, and a preparation checklist of what to print, bring and open; see which materials the guide has changed under, and make just that one again.',related:['generateMaterials','participantWorkbook','sessionDecks','timingAndAgenda']}),
+    tip:'Make a run sheet with clock times, steps, supplies and debrief prompts, and a preparation checklist of what to print, bring and open; see which materials the guide has changed under, and make just that one again.',related:['generateMaterials','facilitatorGuide','participantWorkbook','sessionDecks','timingAndAgenda']}),
   tool('sessionDecks',{label:'Decks and Slides',icon:'SessionDecks',group:'make',kind:'guide',part:'look',sections:['guide-sec-decks'],selected:true,
     title:'Decks and slides',note:'Card decks to print and cut apart, and the session as a presentation file with speaker notes.',
     tip:'Make prompt and scenario cards, a participant toolkit or facilitator pocket cards, edit both sides and print them on Letter or A4; make the session as an editable presentation file with the steps in the speaker notes.',related:['sessionMaterials','importSlides','generateMaterials']}),
@@ -187,6 +192,7 @@ export const PROGRAM_NAMES=Object.freeze({
   deliveryVersions:'Delivery versions',
   appearance:'Appearance',
   generateMaterials:'Generate materials',
+  facilitatorGuide:'Facilitator guide',
   participantWorkbook:'Participant workbook',
   saveBackup:'Save a backup',
   restoreBackup:'Restore a backup',

@@ -677,3 +677,46 @@ test('a front page in Appearance reaches the workbook the pane makes, and the wo
   assert.deepEqual(ps.slice(0,3),['Acme Learning','Reframing conflict','Participant workbook']);
   assert.ok(ps.includes('© 2026 Acme Learning'));
 });
+
+// ---- the print version, from which the program prints the workbook's PDF (src/workbook-print.mjs; asked for on 2026-12-08: the workbook as a
+// PDF as well as a Word file, made the way the facilitator guide's PDF is, without Word)
+import {workbookEntries,checkWorkbookFiles,workbookPaper,WORKBOOK_PRINT_LIMITS} from '../src/workbook-print.mjs';
+import {describeGuide} from '../program/ui/preview.js';
+import {guideToHtml} from '../src/guide-html.mjs';
+const parseForView=x=>new DOMParser().parseFromString(x,'application/xml');
+
+test('the print version holds what the Word file holds and nothing meant for the facilitator, with its front pages set out from their words',async()=>{
+  const a=await richGuide();
+  const built=buildWorkbook(await sourceOf(a),{front:{titlePage:true,copyrightPage:true,look:{organization:'Acme Learning',copyright:'© 2026 Acme Learning'},date:FIXED_DAY}},xml);
+  const {entries,marks,media}=workbookEntries(built.files,xml);
+  assert.equal(entries.length,marks.length);
+  const words=entries.map(e=>e.text).filter(Boolean);
+  const wordFile=outParas(built.files).map(p=>p.text).filter(Boolean);
+  assert.ok(!words.includes('Name:')&&!words.includes('This copy was made on December 6, 2026.'),'the front pages are not read again from the body: the page sets them out');
+  // A table is one entry (the view draws it whole), so the words are compared run together.
+  const together=list=>list.join('').replace(/\s+/g,'');
+  assert.equal(together(words),together(wordFile.slice(wordFile.indexOf('Contents'))),'from the contents on, the same words in the same order as the Word file');
+  for(const f of built.facilitatorTexts)assert.ok(!words.some(w=>w.includes(f)),`"${f}" is not in the print version`);
+  assert.ok(entries.some(e=>e.style==='Normal'&&/^Your notes:/.test(e.text)),'"Your notes:" keeps its words; the lines after it are drawn as lines');
+  assert.ok(marks.some(m=>m.newPage),'a module or an assessment starts a new sheet, as in the Word file');
+  assert.equal(media('rIdNothing'),null);
+  const html=guideToHtml({nodes:describeGuide(entries,parseForView,{media}),title:built.workbookTitle,front:built.front,paper:workbookPaper(built.effective)});
+  const main=html.slice(html.indexOf('<main'));
+  assert.match(main,/aria-label="Title page"><p class="g-front-org">Acme Learning<\/p><h1 class="g-front-name">Reframing conflict<\/h1><p class="g-front-kind">Participant workbook<\/p><p class="g-front-nameline">Name:<\/p>/);
+  assert.match(main,/aria-label="Copyright page">[\s\S]*© 2026 Acme Learning/);
+  for(const f of built.facilitatorTexts)assert.ok(!main.includes(f),`"${f}" is not on the printed page`);
+  assert.match(html,/@page\{size:letter;/,'printed on the workbook\'s paper');
+});
+
+test('the print version takes the workbook\'s paper and colors, and refuses files that are not a workbook\'s',async()=>{
+  assert.deepEqual(workbookPaper({pageSize:'A4',printMode:'grayscale',accent:'#164B6B'}),{size:'A4',gray:true,accent:''});
+  assert.deepEqual(workbookPaper({pageSize:'Letter',accent:'#164b6b'}),{size:'Letter',gray:false,accent:'#164B6B'});
+  assert.deepEqual(workbookPaper({accent:'red;}body{x'}),{size:'Letter',gray:false,accent:''},'an accent that is not a color is left out');
+  for(const bad of [null,[],[{name:'word/document.xml'}],[{name:'../x',text:''}],[{name:'word/styles.xml',text:''}],Array.from({length:WORKBOOK_PRINT_LIMITS.files+1},(_,i)=>({name:`f${i}`,text:''}))])
+    assert.throws(()=>checkWorkbookFiles(bad),/workbook to print was not complete/);
+  assert.throws(()=>checkWorkbookFiles([{name:'word/document.xml',text:'x'.repeat(WORKBOOK_PRINT_LIMITS.bytes+1)}]),/too large to print/);
+  const a=await richGuide();
+  const built=buildWorkbook(await sourceOf(a),{brand:{printMode:'grayscale',pageSize:'A4'}},xml);
+  const {entries}=workbookEntries(built.files,xml);
+  assert.equal(entries[0].text,'Reframing conflict','with no title page chosen, the plain cover is the first thing printed');
+});

@@ -137,7 +137,21 @@ const partsOf=(pkgXml,io)=>{
  *   `fonts` gives the files of the program's own fonts (src/guide-fonts.mjs) by family; the ones the guide uses are carried inside the file.
  *   `onNamed` is told which of the fonts that are only named (no file comes with the program) the guide uses; the file only names them.
  */
-export async function docxFromPackage(pkgXml,JSZipClass,io,{template=false,entries,title,fonts,onEmbedded,onNamed,layout,front}={}){
+// The paper the facilitator guide is made on (the Facilitator guide tool): A4 instead of Letter turns every page's size, and a copy in black and white
+// has every color its words, borders and shading name turned to the grey a black-and-white printer makes of it. Letter in color leaves the part as it is.
+const PAGE_A4={w:11906,h:16838},PAGE_LETTER={w:12240,h:15840};
+const grayOfHex=h=>{const n=parseInt(h,16),v=Math.round(0.299*(n>>16&255)+0.587*(n>>8&255)+0.114*(n&255)).toString(16).padStart(2,'0').toUpperCase();return `${v}${v}${v}`;};
+/** @param {string} xml a part of the Word file @param {{size?:string,gray?:boolean}|null|undefined} paper */
+export function onPaper(xml,paper){
+  let out=String(xml);
+  if(paper?.size==='A4')out=out
+    .replace(new RegExp(`<w:pgSz w:w="${PAGE_LETTER.w}" w:h="${PAGE_LETTER.h}"`,'g'),`<w:pgSz w:w="${PAGE_A4.w}" w:h="${PAGE_A4.h}"`)
+    .replace(new RegExp(`<w:pgSz w:w="${PAGE_LETTER.h}" w:h="${PAGE_LETTER.w}"`,'g'),`<w:pgSz w:w="${PAGE_A4.h}" w:h="${PAGE_A4.w}"`);
+  if(paper?.gray)out=out.replace(/(<w:color\b[^>]*\bw:val="|\bw:fill="|\bw:color=")([0-9A-Fa-f]{6})"/g,(_,lead,hex)=>`${lead}${grayOfHex(hex)}"`);
+  return out;
+}
+
+export async function docxFromPackage(pkgXml,JSZipClass,io,{template=false,entries,title,fonts,onEmbedded,onNamed,layout,front,paper}={}){
   const parts=partsOf(pkgXml,io);
   const docPart=parts.find(p=>p.name==='/word/document.xml')?.xml??'';
   // The layout the author chose for the Word file (kit slice K6): page breaks, and the header and footer every section points at. A template carries none of it.
@@ -181,7 +195,7 @@ export async function docxFromPackage(pkgXml,JSZipClass,io,{template=false,entri
       const body=template?`<w:p/>${SECTION}`:bodyOf;
       const root=/^<w:document[^>]*>/.exec(part.xml)?.[0];
       if(!root)throw new Error('The document part of the package is not a document.');
-      put(name,`${DECLARATION}${root}<w:body>${body}</w:body></w:document>`);
+      put(name,`${DECLARATION}${root}<w:body>${template?body:onPaper(body,paper)}</w:body></w:document>`);
       overrides.push([part.name,template?CT.template:CT.main]);
     }else if(part.xml!==undefined){
       let xml=part.xml;
@@ -190,6 +204,8 @@ export async function docxFromPackage(pkgXml,JSZipClass,io,{template=false,entri
       if(part.name==='/word/_rels/document.xml.rels'&&spec?.rels.length)xml=xml.replace('</Relationships>',`${spec.rels.map(r=>`<Relationship Id="${r.id}" Type="${r.type}" Target="${r.target}"/>`).join('')}</Relationships>`);
       if(part.name==='/word/settings.xml'&&spec?.evenOdd)xml=withEvenAndOdd(xml);
       if(part.name==='/word/_rels/document.xml.rels'&&embedded.length)xml=xml.replace('</Relationships>',`<Relationship Id="rIdFontTable" Type="${REL}/fontTable" Target="fontTable.xml"/></Relationships>`);
+      // Black and white reaches the styles and the theme's colors too; the header and footer parts are written below.
+      if(!template&&paper?.gray&&/^\/word\/(styles|numbering|header\d*|footer\d*)\.xml$/.test(part.name))xml=onPaper(xml,{gray:true});
       put(name,DECLARATION+xml);
       if(/\.rels$/.test(name)){/* the default for rels covers it */}else overrides.push([part.name,part.type]);
       if(name==='word/settings.xml')hasSettings=true;
@@ -201,7 +217,7 @@ export async function docxFromPackage(pkgXml,JSZipClass,io,{template=false,entri
     }
   }
   // The header and footer parts the layout asks for, with their relationships and content types.
-  for(const p of spec?.parts??[]){put(p.name.replace(/^\//,''),p.xml);overrides.push([p.name,p.type]);}
+  for(const p of spec?.parts??[]){put(p.name.replace(/^\//,''),onPaper(p.xml,{gray:!!paper?.gray}));overrides.push([p.name,p.type]);}
   if(spec?.rels.length&&!parts.some(p=>p.name==='/word/_rels/document.xml.rels'))throw new Error('The package has no relationships for the document, so the header and footer cannot be linked.');
   if(!hasSettings){put('word/settings.xml',DECLARATION+settingsXml(embedded.length>0,spec?.evenOdd));overrides.push(['/word/settings.xml',CT.settings]);}
   if(embedded.length){

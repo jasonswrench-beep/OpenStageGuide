@@ -63,6 +63,7 @@
 <div id="guide-switch" class="guide-actions" role="group" aria-label="Screens" hidden>
 <button id="guide-tab-guide" type="button" aria-pressed="true">Guide</button>
 <button id="guide-tab-assess" type="button" aria-pressed="false">Assessments</button>
+<button id="guide-tab-facilitator" type="button" aria-pressed="false" hidden>Facilitator guide</button>
 <button id="guide-tab-workbook" type="button" aria-pressed="false">Workbook</button>
 </div>
 
@@ -927,6 +928,10 @@ a. True
 <select id="guide-wb-layout"></select>
 <p id="guide-wb-layout-note" class="hint"></p>
 <label class="guide-check" for="guide-wb-score-key"><input id="guide-wb-score-key" type="checkbox"> Include the words that say how to score the rating items (Assessment and Evidence only)</label>
+<fieldset id="guide-wb-format-box" class="guide-audience" hidden><legend>Make it as</legend>
+<label class="guide-check" for="guide-wb-format-word"><input id="guide-wb-format-word" type="radio" name="guide-wb-format" value="word" checked> A Word file <span class="hint">To change it before you print it</span></label>
+<label class="guide-check" for="guide-wb-format-pdf"><input id="guide-wb-format-pdf" type="radio" name="guide-wb-format" value="pdf"> A PDF <span class="hint">Ready to print or send, the same pages as the Word file</span></label>
+</fieldset>
 <div id="guide-workbook-msg-box" hidden>
 <p id="guide-workbook-problem" role="alert" class="guide-error" hidden></p>
 <p id="guide-workbook-ok" role="status" class="guide-ok" hidden></p>
@@ -955,6 +960,40 @@ a. True
 <h3>Print check</h3><ul id="guide-workbook-print" class="guide-issues"></ul>
 <h3>To check yourself</h3><ul id="guide-workbook-human" class="guide-issues"></ul>
 </details>
+</div>
+
+<div id="guide-facilitator" hidden>
+<h1 id="guide-facilitator-heading" tabindex="-1">Facilitator guide</h1>
+<p class="hint">The whole guide, for the person who runs the session: every block, the facilitator notes and the answer keys, as a file of its own. Your guide is not changed. Make it again whenever the guide changes.</p>
+<h2>Front pages</h2>
+<label class="guide-check" for="guide-fg-titlepage"><input id="guide-fg-titlepage" type="checkbox"> A title page <span class="hint">Your organization, the title, "Facilitator guide" and the revision date, on a page of its own</span></label>
+<label class="guide-check" for="guide-fg-copyrightpage"><input id="guide-fg-copyrightpage" type="checkbox"> A copyright page <span class="hint">The copyright line, the words of your Licence and permissions page, the revision date and the day the copy was made</span></label>
+<label for="guide-fg-org">Your name or organization (optional)</label>
+<input id="guide-fg-org" type="text" autocomplete="off" maxlength="120">
+<label for="guide-fg-copyright">Copyright line, like © 2026 Your organization (optional)</label>
+<input id="guide-fg-copyright" type="text" autocomplete="off" maxlength="120">
+<label for="guide-fg-revised">Revision date (optional)</label>
+<input id="guide-fg-revised" type="text" autocomplete="off" maxlength="40">
+<p class="hint">These are the same as under Look &amp; pages, and are kept with the guide: a change here is a change there too.</p>
+<h2>Look</h2>
+<p id="guide-fg-look" class="hint"></p>
+<button id="guide-fg-appearance" type="button">Change the look in Appearance</button>
+<fieldset class="guide-audience"><legend>Printing</legend>
+<label class="guide-check" for="guide-fg-print-color"><input id="guide-fg-print-color" type="radio" name="guide-fg-print" value="color" checked> In color</label>
+<label class="guide-check" for="guide-fg-print-gray"><input id="guide-fg-print-gray" type="radio" name="guide-fg-print" value="grayscale"> Black and white</label>
+</fieldset>
+<fieldset class="guide-audience"><legend>Page size</legend>
+<label class="guide-check" for="guide-fg-page-letter"><input id="guide-fg-page-letter" type="radio" name="guide-fg-page" value="Letter" checked> Letter</label>
+<label class="guide-check" for="guide-fg-page-a4"><input id="guide-fg-page-a4" type="radio" name="guide-fg-page" value="A4"> A4</label>
+</fieldset>
+<fieldset class="guide-audience"><legend>Make it as</legend>
+<label class="guide-check" for="guide-fg-format-word"><input id="guide-fg-format-word" type="radio" name="guide-fg-format" value="word" checked> A Word file <span class="hint">To change it before you print it</span></label>
+<label class="guide-check" for="guide-fg-format-pdf"><input id="guide-fg-format-pdf" type="radio" name="guide-fg-format" value="pdf"> A PDF <span class="hint">Ready to print or send</span></label>
+<label class="guide-check" for="guide-fg-format-web"><input id="guide-fg-format-web" type="radio" name="guide-fg-format" value="web"> A web page <span class="hint">One file that opens in any browser</span></label>
+</fieldset>
+<p id="guide-fg-note" role="status" class="guide-ok" hidden></p>
+<button id="guide-fg-go" type="button" class="primary">Make the facilitator guide</button>
+<p class="hint">A Save window opens, where you choose the place and the name. What happens is said at the foot of the program's window.</p>
 </div>
 
 <div id="guide-review" hidden>

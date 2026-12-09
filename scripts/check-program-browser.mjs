@@ -188,7 +188,7 @@ try{
   ok(!!(await iconOf()),'and is there again afterwards');
 
   // ---- the menus of the tools, as the author listed them (2026-11-14), and the tools that are new
-  const MENUS={Start:['Guide overview','Course settings','Course outline','Session templates'],Sections:['Add module','Learning outcomes','Add lesson','Lesson details'],Activities:['Add activity','Instructional cues','Activity library','Forms'],Slides:['Import slides','Update from slides'],Assessment:['Assessments','Learning alignment'],eLearning:['E-learning screens','E-learning cues'],'Check & Plan':['Review guide','Timing and agenda','Accessibility'],Make:['Delivery versions','Appearance','Generate materials','Session materials','Decks and slides','Reference pages','Layout','Participant workbook']};
+  const MENUS={Start:['Guide overview','Course settings','Course outline','Session templates'],Sections:['Add module','Learning outcomes','Add lesson','Lesson details'],Activities:['Add activity','Instructional cues','Activity library','Forms'],Slides:['Import slides','Update from slides'],Assessment:['Assessments','Learning alignment'],eLearning:['E-learning screens','E-learning cues'],'Check & Plan':['Review guide','Timing and agenda','Accessibility'],Make:['Delivery versions','Appearance','Generate materials','Session materials','Decks and slides','Reference pages','Layout','Facilitator guide','Participant workbook']};
   for(const [menu,names] of Object.entries(MENUS)){
     await page.getByRole('menuitem',{name:new RegExp('^'+menu.replace(/[&]/g,'\\$&'))}).click();
     const got=(await page.locator('[role=menu]:visible [role=menuitem]').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
@@ -816,6 +816,32 @@ try{
   ok(await fpage.locator('.print-front section').count()===2&&!(await fpage.locator('.print-front').isVisible()),'File > Print puts the two pages first on paper, and not on the screen');
   await fpage.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
   ok(await fpage.locator('.print-front').count()===0,'and takes them away once printing is over');
+  // ---- Make > Facilitator guide: the guide as a file of its own, with its front pages, paper and colors (asked for on 2026-12-08)
+  await kitTool('Make',/^Facilitator guide/);
+  await ff.locator('#guide-facilitator-heading').waitFor({state:'visible',timeout:10000});
+  ok(await ff.locator('#guide-fg-titlepage').isChecked()&&await ff.locator('#guide-fg-copyrightpage').isChecked()&&await ff.locator('#guide-fg-org').inputValue()==='Acme Training','the Facilitator guide screen shows the front page choices made under Appearance');
+  await ff.locator('#guide-fg-page-a4').check();await ff.locator('#guide-fg-print-gray').check();await ff.locator('#guide-fg-format-word').check();
+  const [fgWord]=await Promise.all([fpage.waitForEvent('download',{timeout:30000}),ff.locator('#guide-fg-go').click()]);
+  const fgWordPath=path.join(RUN,'facilitator-a4.docx');await fgWord.saveAs(fgWordPath);
+  const fgDoc=await (await JSZip.loadAsync(fs.readFileSync(fgWordPath))).file('word/document.xml').async('string');
+  ok(/<w:pgSz w:w="11906" w:h="16838"/.test(fgDoc)&&!/<w:pgSz w:w="12240"/.test(fgDoc)&&/Acme Training/.test(fgDoc),'its Word file is on A4, every page of it, and opens with the front pages');
+  ok(/being made as a Word file, on A4, in black and white, with a title page and a copyright page/.test(await ff.locator('#guide-fg-note').innerText()),'the screen says what is being made');
+  if(findEdge()){
+    await ff.locator('#guide-fg-format-pdf').check();
+    const [fgPdf]=await Promise.all([fpage.waitForEvent('download',{timeout:120000}),ff.locator('#guide-fg-go').click()]);
+    const fgPdfBytes=fs.readFileSync(await fgPdf.path());
+    ok(/MediaBox\s*\[0 0 59[45]\.\d+ 84[12]\.\d+\]/.test(fgPdfBytes.toString('latin1'))&&/\.pdf$/.test(fgPdf.suggestedFilename()),'its PDF is printed on A4');
+    // ---- the workbook as a PDF: printed from the same checked files as its Word file
+    await kitTool('Make',/^Participant workbook/);
+    await ff.locator('#guide-workbook-heading').waitFor({state:'visible',timeout:10000});
+    ok(await ff.locator('#guide-wb-format-box').isVisible(),'the workbook can be made as a Word file or a PDF');
+    await ff.locator('#guide-wb-format-pdf').check();
+    const [wbPdf]=await Promise.all([fpage.waitForEvent('download',{timeout:120000}),ff.locator('#guide-workbook-go').click()]);
+    ok(/Participant workbook\.pdf$/.test(wbPdf.suggestedFilename())&&fs.readFileSync(await wbPdf.path()).subarray(0,5).toString()==='%PDF-','the workbook is given as a PDF: '+wbPdf.suggestedFilename());
+    await ff.locator('#guide-workbook-ok').waitFor({state:'visible',timeout:10000});
+    ok(/made as a PDF[\s\S]*Leak check passed/.test(await ff.locator('#guide-workbook-ok').innerText()),'after the same leak check as the Word file');
+    await ff.locator('#guide-wb-format-word').check();
+  }else console.log('INFO the PDFs of the Facilitator guide screen and the workbook were not tried: Edge is not on this computer');
   // ---- the home screen: Clear previous guides leaves the guides off the list and deletes nothing; Open guide still lists them; the list can be brought back
   await fpage.getByRole('menuitem',{name:/^File/}).click();
   await fpage.getByRole('menuitem',{name:/Close guide/}).click();

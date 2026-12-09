@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {startProjectServer,documentsFolder,defaultGuidesFolder,PROJECT_EXTENSION} from '../scripts/project-server.mjs';
-import {parseSettings,serializeSettings,createProgramStorage,SETTING_KEYS,SETTINGS_FILE,SETTING_MAX_CHARS,AGENDA_START_KEY,LOOK_KEY,GUIDES_CLEARED_KEY,cleanClearedAt,splitGuides} from '../src/program-settings.mjs';
+import {parseSettings,serializeSettings,createProgramStorage,SETTING_KEYS,SETTINGS_FILE,SETTING_MAX_CHARS,AGENDA_START_KEY,LOOK_KEY,GUIDES_CLEARED_KEY,FACILITATOR_KEY,cleanClearedAt,splitGuides} from '../src/program-settings.mjs';
 import {STORE_KEY} from '../src/activity-library.mjs';
 import {TEMPLATES_KEY} from '../src/session-text.mjs';
 import {ZOOM_KEY} from '../src/zoom.mjs';
@@ -30,7 +30,7 @@ async function withServer(fn,{folder:given}={}){
 }
 
 test('the names the program keeps are the three the pane uses, the zoom and the time the list of guides was cleared, and the file reads back only those, as text',()=>{
-  assert.deepEqual([...SETTING_KEYS],[STORE_KEY,TEMPLATES_KEY,AGENDA_START_KEY,LOOK_KEY,ZOOM_KEY,GUIDES_CLEARED_KEY]);
+  assert.deepEqual([...SETTING_KEYS],[STORE_KEY,TEMPLATES_KEY,AGENDA_START_KEY,LOOK_KEY,ZOOM_KEY,GUIDES_CLEARED_KEY,FACILITATOR_KEY]);
   const text=serializeSettings({[STORE_KEY]:'[1]',[AGENDA_START_KEY]:'13:30',other:'x',[LOOK_KEY]:5});
   assert.deepEqual(parseSettings(text),{[STORE_KEY]:'[1]',[AGENDA_START_KEY]:'13:30'},'an unknown name and a value that is not text are not kept');
   for(const bad of ['','not json','[]','{"format":"other","values":{}}',`{"format":"openstage-guide-settings","values":[]}`,'null'])assert.deepEqual(parseSettings(bad),{},`${bad}`);
@@ -165,7 +165,7 @@ test('an activity kept in this browser\'s own local storage before the program h
 
 test('the pane and the program use these names, and the program gives the pane this storage',()=>{
   const pane=fs.readFileSync(new URL('../src/guide-pane.mjs',import.meta.url),'utf8');
-  assert.match(pane,/import \{AGENDA_START_KEY,LOOK_KEY\} from '\.\/program-settings\.mjs';/);
+  assert.match(pane,/import \{AGENDA_START_KEY,LOOK_KEY,FACILITATOR_KEY\} from '\.\/program-settings\.mjs';/);
   assert.doesNotMatch(pane,/const (AGENDA_START_KEY|LOOK_KEY)\s*=/,'the names are defined once');
   const app=fs.readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
   assert.match(app,/programMode\?\{storage:createProgramStorage\(\)\}:\{\}/,'in the program the pane\'s storage is the program\'s file');

@@ -561,7 +561,9 @@ export function buildWorkbook(source,{familyId='clearline',brand={},lines=3,layo
   if(needNumbering)files.push({name:'word/numbering.xml',text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n${numberingXml(lists,needBullets)}`});
   for(const m of media)files.push({name:m.name,base64:m.base64});
 
-  return {files,title,workbookTitle:workbookTitle(title),fileName:workbookFileName(title),lookId:familyId,effective,lines,
+  // `front` and `language` are what the workbook's print version (src/workbook-print.mjs, its PDF) needs to set out the same front pages.
+  return {files,title,workbookTitle:workbookTitle(title),fileName:workbookFileName(title),lookId:familyId,effective,lines,language:source.language,
+    front:words?{words,titlePage:wantTitle,copyrightPage:wantCopyright,nameLine:true,titleHeading:true}:null,
     facilitatorTexts:facilitatorTextsFrom(paras,decisions),allowedTexts:[...allowedTextsFrom(paras,decisions,result,words?(wantCopyright?[...words.titlePage,...words.copyrightPage]:words.titlePage):[]),...(layoutPart?.allowed||[])],
     summary:summarize(paras)};
 }

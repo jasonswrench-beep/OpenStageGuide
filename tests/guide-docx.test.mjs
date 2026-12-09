@@ -290,3 +290,16 @@ test('the front pages write each paragraph\'s properties in the order the Word s
       assert.deepEqual(names,[...names].sort((x,y)=>order.indexOf(x)-order.indexOf(y)),ppr);
     }
 });
+
+// The facilitator guide's Word file on A4, or in black and white (the Facilitator guide screen, 2026-12-08).
+import {onPaper} from '../src/guide-docx.mjs';
+test('A4 turns every page\'s size, landscape ones too, and black and white turns every color to its grey; Letter in color changes nothing',()=>{
+  const xml='<w:pgSz w:w="12240" w:h="15840"/><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/><w:color w:val="164B6B"/><w:shd w:val="clear" w:fill="F1EBDD"/><w:top w:val="single" w:color="FF0000"/><w:color w:val="auto"/>';
+  assert.equal(onPaper(xml,null),xml);assert.equal(onPaper(xml,{size:'Letter',gray:false}),xml);
+  const a4=onPaper(xml,{size:'A4'});
+  assert.match(a4,/<w:pgSz w:w="11906" w:h="16838"\/><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"\/>/);
+  assert.match(a4,/w:val="164B6B"/,'A4 alone keeps the colors');
+  const gray=onPaper(xml,{gray:true});
+  assert.match(gray,/<w:color w:val="3F3F3F"\/><w:shd w:val="clear" w:fill="EBEBEB"\/><w:top w:val="single" w:color="4C4C4C"\/><w:color w:val="auto"\/>/);
+  assert.match(gray,/w:w="12240"/,'black and white alone keeps the paper');
+});

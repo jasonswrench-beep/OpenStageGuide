@@ -146,6 +146,9 @@ h1.g-front-name,p.g-front-name{font-size:2.1rem;line-height:1.2;font-weight:700;
 .g-front-kind{font-size:1.25rem;margin:0 0 2rem}
 .g-front-copyright .g-front-first{font-weight:600;margin:0}
 .g-front-copyright p{margin:0 0 .4rem}
+.g-front-nameline{text-align:left;margin:3rem 0 0;padding-bottom:.2rem;border-bottom:1px solid var(--text)}
+.g-newpage{break-before:page}
+.g-landscape{page:wide}
 .g-check{margin-right:.3rem}
 .g-rule{border-bottom:1px solid var(--text);height:1.7rem;margin:0 0 .2rem}
 .g-box{border:1px solid var(--text);margin:.4rem 0 .8rem;min-height:3.5rem}
@@ -175,7 +178,7 @@ export function frontPagesModel(front){
   const w=front.words,pages=[];
   const lines=list=>list.filter(l=>l.text).map(l=>({tag:l.tag||'p',cls:l.cls||'',text:String(l.text)}));
   if(front.titlePage)pages.push({cls:'g-front g-front-title',label:'Title page',lines:lines([
-    {cls:'g-front-org',text:w.organization},{tag:front.titleHeading?'h1':'p',cls:'g-front-name',text:w.title},{cls:'g-front-kind',text:w.kind},{cls:'g-front-revised',text:w.revised}])});
+    {cls:'g-front-org',text:w.organization},{tag:front.titleHeading?'h1':'p',cls:'g-front-name',text:w.title},{cls:'g-front-kind',text:w.kind},{cls:'g-front-revised',text:w.revised},{cls:'g-front-nameline',text:front.nameLine?'Name:':''}])});
   if(front.copyrightPage){
     const rights=w.rights?.length?w.rights:(front.missingNote?[front.missingNote]:[]);
     pages.push({cls:'g-front g-front-copyright',label:'Copyright page',lines:lines([
@@ -188,12 +191,39 @@ export function frontPagesHtml(front){
   return frontPagesModel(front).map(p=>`<section class="${p.cls}" aria-label="${esc(p.label)}">${p.lines.map(l=>`<${l.tag}${l.cls?` class="${l.cls}"`:''}>${esc(l.text)}</${l.tag}>`).join('')}</section>`).join('\n');
 }
 
+// A color as the grey a black-and-white printer makes of it (the usual weights of red, green and blue).
+const grayHex=h=>{const n=parseInt(h,16),v=Math.round(0.299*(n>>16&255)+0.587*(n>>8&255)+0.114*(n&255)).toString(16).padStart(2,'0');return `#${v}${v}${v}`;};
+/** The tree with every color its styles name (#RRGGBB) turned to its grey, for a copy printed in black and white. The tree given is not changed. @param {any[]} nodes */
+export function grayTree(nodes){
+  const one=n=>{
+    if(!n||typeof n!=='object')return n;
+    const css=n.css?Object.fromEntries(Object.entries(n.css).map(([k,v])=>[k,String(v).replace(/#([0-9A-Fa-f]{6})/g,(_,h)=>grayHex(h))])):n.css;
+    return {...n,...(n.css?{css}:{}),...(n.children?{children:n.children.map(one)}:{})};
+  };
+  return (nodes||[]).map(one);
+}
+
+/**
+ * The paper the page is printed on, as a style sheet of its own: Letter or A4 (a form printed landscape turns its own sheets), the accent of the look
+ * the file is made in, or black and white. Only these known values are written; anything else is left out. '' when nothing is chosen.
+ * @param {{ size?: string, accent?: string, gray?: boolean } | null | undefined} paper
+ */
+export function paperCss(paper){
+  if(!paper)return '';
+  const size=paper.size==='A4'?'A4':'letter',accent=/^#[0-9A-Fa-f]{6}$/.test(String(paper.accent??''))?paper.accent:'';
+  const parts=[`@page{size:${size};margin:18mm 16mm}`,`@page wide{size:${size} landscape;margin:16mm 18mm}`];
+  if(paper.gray)parts.push(':root{--accent:#333333;--shell:#000000;--tint:#EDEDED;--line:#777777}','img{filter:grayscale(1)}');
+  else if(accent)parts.push(`:root{--accent:${accent};--shell:${accent}}`);
+  return parts.join('\n');
+}
+
 /**
  * The whole page as text. `nodes` is the tree from describeGuide; `title` names the guide; `picture(src)` supplies the data address of the program's own icons.
  * `front` puts the title page and the copyright page first (frontPagesHtml).
- * @param {{ nodes: any[], title: string, lang?: string, picture?: (src: string) => string | null, front?: any }} spec
+ * `paper` sets the paper and the colors it is printed in (paperCss).
+ * @param {{ nodes: any[], title: string, lang?: string, picture?: (src: string) => string | null, front?: any, paper?: any }} spec
  */
-export function guideToHtml({nodes,title,lang='en',picture,front=null}){
+export function guideToHtml({nodes,title,lang='en',picture,front=null,paper=null}){
   const name=String(title||'Guide').replace(/\s+/g,' ').trim().slice(0,200)||'Guide';
   if(!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(lang))throw new Error('The language of the page is not one a page can name.');
   const options=withAnchors(nodes,{picture});
@@ -208,7 +238,8 @@ export function guideToHtml({nodes,title,lang='en',picture,front=null}){
 <meta name="generator" content="OpenStage Guide">
 <title>${esc(name)}</title>
 <style>
-${WEB_CSS}
+${WEB_CSS}${paper?`
+${paperCss(paper)}`:''}
 </style>
 </head>
 <body>

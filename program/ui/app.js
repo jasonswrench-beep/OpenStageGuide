@@ -22,7 +22,7 @@ import { askParagraphFormat, askTextFormat } from "./format.js";
 import { openStylesPanel } from "./styles-panel.js";
 import { INSERTS, newForm } from "./forms.js";
 import { drawWelcome } from "./welcome.js";
-import { frontPagesForPrint, pdfBase64, savePdfFile, saveWebPage } from "./web-page.js";
+import { cleanPaper, frontPagesForPrint, pdfBase64, savePdfFile, saveWebPage, workbookPdfBase64 } from "./web-page.js";
 import { saveForStatistics } from "./stats-file.js";
 import { mountDesk } from "./design-desk.js";
 import { readDesign, designText } from "../../src/design-model.mjs";
@@ -139,16 +139,17 @@ async function guideReady() {
   }
 }
 
-/** The guide as a Word document, or its styles as a Word template. @param {boolean} template */
-async function saveWord(template) {
+/** The guide as a Word document, or its styles as a Word template. `paper` is the Facilitator guide tool's choice of paper and color. @param {boolean} template @param {any} [paper] */
+async function saveWord(template, paper = null, front = null) {
   if (!(await guideReady())) return;
-  await saveWordFile(doc, guideDoc, { name: (state.current ?? "guide").replace(/\.guide-project\.json$/i, ""), template, say });
+  await saveWordFile(doc, guideDoc, { name: (state.current ?? "guide").replace(/\.guide-project\.json$/i, ""), template, say, paper: template ? null : cleanPaper(paper), front: template ? null : front });
 }
 
 /** The guide as one web page. */
-async function saveWeb() {
+/** @param {any} [paper] @param {any} [front] */
+async function saveWeb(paper = null, front = null) {
   if (!(await guideReady())) return;
-  await saveWebPage(doc, guideDoc, { name: (state.current ?? "guide").replace(/\.guide-project\.json$/i, ""), say });
+  await saveWebPage(doc, guideDoc, { name: (state.current ?? "guide").replace(/\.guide-project\.json$/i, ""), say, paper, front });
 }
 
 /** The guide's rating grids and self-scored instruments as a PrismStatistics file. */
@@ -210,9 +211,10 @@ async function newGuideFromPlan() {
 }
 
 /** The guide as a PDF, made on this computer. */
-async function savePdf() {
+/** @param {any} [paper] @param {any} [front] */
+async function savePdf(paper = null, front = null) {
   if (!(await guideReady())) return;
-  await savePdfFile(doc, guideDoc, { name: (state.current ?? "guide").replace(/\.guide-project\.json$/i, ""), say });
+  await savePdfFile(doc, guideDoc, { name: (state.current ?? "guide").replace(/\.guide-project\.json$/i, ""), say, paper, front });
 }
 
 /** The window's print dialog, with the page set up to print the guide only (program/style.css, "@media print"). What is waiting to be saved is saved first. */
@@ -443,6 +445,8 @@ function openDocument() {
     },
     onChange: scheduleDraw,
     exportPdf: () => pdfBase64(made, (state.current ?? "guide").replace(/\.guide-project\.json$/i, "")),
+    // The Workbook tool's PDF: the workbook it built and checked, printed from its print version (src/workbook-print.mjs).
+    workbookPdf: (/** @type {any} */ built) => workbookPdfBase64(built),
   });
   guideDoc = made;
   made.ready.then(
@@ -618,7 +622,10 @@ window.addEventListener("message", (e) => {
     void insertCommand("form");
   } else if (data.type === "osg-run" && data.command === "export" && typeof data.what === "string") {
     // The tools' Export list (next to Make the workbook): the same as the File menu's Save as... commands.
-    const runs = { word: () => saveWord(false), pdf: () => savePdf(), web: () => saveWeb(), template: () => saveWord(true), stats: () => saveStats(), backup: () => saveBackup() };
+    // The Facilitator guide tool sends its paper (Letter or A4, color or black and white) with the Word file, the PDF and the web page.
+    const paper = cleanPaper(data.paper);
+    const front = data.front && typeof data.front === "object" && !Array.isArray(data.front) ? data.front : null;
+    const runs = { word: () => saveWord(false, paper, front), pdf: () => savePdf(paper, front), web: () => saveWeb(paper, front), template: () => saveWord(true), stats: () => saveStats(), backup: () => saveBackup() };
     if (Object.hasOwn(runs, data.what)) void runs[/** @type {keyof typeof runs} */ (data.what)]();
   } else if (data.type === "osg-run" && data.command === "backup") {
     void saveBackup();

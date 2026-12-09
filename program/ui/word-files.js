@@ -10,7 +10,7 @@ import { guideFromText, guideFromWord } from "../../src/guide-import.mjs";
 import { packEntries } from "../../src/guide-handouts.mjs";
 import { readSettings } from "../../src/guide-forms.mjs";
 import { describeLayout } from "../../src/guide-output-layout.mjs";
-import { parseLook } from "../../src/guide-looks.mjs";
+import { lookWithFront } from "../../src/guide-looks.mjs";
 import { FONT_URL, STYLES as FONT_STYLES, packFont } from "../../src/guide-fonts.mjs";
 import { listStyles, niceName, specCss } from "../../src/guide-styles-edit.mjs";
 import { AS_NEW, candidates, importSummary, planImport } from "../../src/guide-styles-import.mjs";
@@ -79,9 +79,10 @@ async function loadPackFonts(families) {
 
 /**
  * Make the guide a Word document (or, with `template`, a Word template that holds only its styles) and give it to the author.
- * @param {Document} doc @param {any} guide the guide's document @param {{ name: string, template: boolean, say: (message: string, bad?: boolean) => void }} opts
+ * `paper` ({size, gray}) is the Facilitator guide tool's paper: A4 and black and white reach every page and color of the file (src/guide-docx.mjs, onPaper).
+ * @param {Document} doc @param {any} guide the guide's document @param {{ name: string, template: boolean, say: (message: string, bad?: boolean) => void, paper?: any, front?: any }} opts
  */
-export async function saveWordFile(doc, guide, { name, template, say }) {
+export async function saveWordFile(doc, guide, { name, template, say, paper = null, front: frontChoices = null }) {
   try {
     const state = guide.exportState();
     const pkg = await guide.sourcePackage();
@@ -89,7 +90,7 @@ export async function saveWordFile(doc, guide, { name, template, say }) {
     // The layout the author chose (the Layout tool) is kept with the guide's settings and applied to the Word file, not to a template.
     const layout = template ? undefined : readSettings(await guide.formSettings?.()).layout;
     // The title page and the copyright page the author turned on under Appearance, with the organization, copyright line and revision date typed there.
-    const look = parseLook(state.look ?? "");
+    const look = lookWithFront(state.look ?? "", frontChoices);
     const front = !template && (look.titlePage || look.copyrightPage) ? { titlePage: look.titlePage, copyrightPage: look.copyrightPage, look, date: new Date() } : undefined;
     /** @type {{ family: string }[]} */
     let carried = [];
@@ -100,6 +101,7 @@ export async function saveWordFile(doc, guide, { name, template, say }) {
       title,
       ...(layout ? { layout } : {}),
       ...(front ? { front } : {}),
+      ...(paper && (paper.size === "A4" || paper.gray) ? { paper } : {}),
       fonts: loadPackFonts,
       onEmbedded: (/** @type {{ family: string }[]} */ list) => (carried = list),
       onNamed: (/** @type {{ family: string }[]} */ list) => (named = list),

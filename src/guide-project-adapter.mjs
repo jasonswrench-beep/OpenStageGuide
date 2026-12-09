@@ -20,13 +20,14 @@ export const NO_PDF='The program does not make PDFs yet. Choose File > Save as W
 // The few settings below it only describe the session (a stand-in file picker, the theme the pane draws with) and are not part of the guide.
 const READ_ONLY=new Set([
   'kind','paragraphs','title','customCues','getLook','slideMemory','versionMemory','cursorIndex','reviewParts','sourcePackage','captureFile',
-  'exportPdf','pickFiles','keepPaneOpen','onSelectionChanged','cursor','snapshot','lookState','autoShow','openedDocuments','downloads','exportState','formSettings','design','sessions',
+  'exportPdf','workbookPdf','pickFiles','keepPaneOpen','onSelectionChanged','cursor','snapshot','lookState','autoShow','openedDocuments','downloads','exportState','formSettings','design','sessions',
   'setTheme','setPicker','refuse','setAutoShow','fireSelection','offerDownload','setCapturedFile','place','historyState','mediaOf','listStyles','styleEdits','styleUse'
 ]);
 
 // onChange() is called after every change to the guide, before it is saved, so what shows the guide can draw it again at once.
 // `exportPdf` is how the program makes a PDF (File > Save as PDF; it gives the PDF as base64): without it the document says the program makes none.
-export function createProjectAdapter(document,{read,write,delayMs=400,soon=(fn,ms)=>setTimeout(fn,ms),cancel=t=>clearTimeout(t),onStatus=()=>{},onChange=()=>{},exportPdf}={}){
+// `workbookPdf(built)` is the same for the participant workbook the Workbook tool built.
+export function createProjectAdapter(document,{read,write,delayMs=400,soon=(fn,ms)=>setTimeout(fn,ms),cancel=t=>clearTimeout(t),onStatus=()=>{},onChange=()=>{},exportPdf,workbookPdf}={}){
   let timer=null,inFlight=Promise.resolve(),dirty=false,blocked=false,loaded=false,state='new',message='';
   const set=(s,m='')=>{state=s;message=m;onStatus({state:s,message:m});};
   const save=()=>{
@@ -82,7 +83,9 @@ export function createProjectAdapter(document,{read,write,delayMs=400,soon=(fn,m
   })();
   ready.catch(()=>{});
   // The program has no Word to ask for a PDF (the stand-in document would give an empty file), so it says so instead of saving one that is not real.
-  const own={ready,flush,status:()=>({state,message}),blocked:()=>blocked,exportPdf:exportPdf?async()=>exportPdf():async()=>{throw new Error(NO_PDF);}};
+  const own={ready,flush,status:()=>({state,message}),blocked:()=>blocked,exportPdf:exportPdf?async()=>exportPdf():async()=>{throw new Error(NO_PDF);},
+    // The Workbook tool's PDF: the program prints the workbook it is given (program/ui/web-page.js, workbookPdfBase64).
+    workbookPdf:workbookPdf?async built=>workbookPdf(built):async()=>{throw new Error(NO_PDF);}};
   return new Proxy(document,{
     get(target,prop){
       if(Object.hasOwn(own,prop))return own[prop];

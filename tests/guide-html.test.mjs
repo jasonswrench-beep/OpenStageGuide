@@ -149,3 +149,22 @@ test('only the chosen page is made; with neither chosen, or no words, the page i
   const {nodes}=await guideTree();
   assert.equal(guideToHtml({nodes,title:'Web guide',front:null}),guideToHtml({nodes,title:'Web guide'}));
 });
+
+// The paper and colors the Facilitator guide screen and the workbook print on (asked for on 2026-12-08).
+import {paperCss,grayTree} from '../src/guide-html.mjs';
+test('the page is printed on Letter or A4, in the look\'s accent or in black and white, and nothing else can be written into its style sheet',async()=>{
+  assert.equal(paperCss(null),'');
+  assert.match(paperCss({size:'A4'}),/@page\{size:A4;/);assert.match(paperCss({size:'A4'}),/@page wide\{size:A4 landscape;/);
+  assert.match(paperCss({size:'Letter'}),/@page\{size:letter;/);
+  assert.match(paperCss({size:'B5;}body{x'}),/@page\{size:letter;/,'an unknown paper is Letter');
+  assert.match(paperCss({accent:'#164B6B'}),/--accent:#164B6B/);
+  assert.ok(!/--accent/.test(paperCss({accent:'red;}*{x:url(a)}'})),'an accent that is not a color is left out');
+  assert.match(paperCss({gray:true,accent:'#AA0000'}),/--accent:#333333/);
+  const tree=[{tag:'h2',css:{color:'#164B6B',borderLeft:'4px solid #FF0000'},children:[{tag:'span',css:{backgroundColor:'#00FF00'},text:'x'}]}];
+  const gray=grayTree(tree);
+  assert.deepEqual(gray[0].css,{color:'#3f3f3f',borderLeft:'4px solid #4c4c4c'});
+  assert.deepEqual(gray[0].children[0].css,{backgroundColor:'#969696'});
+  assert.equal(tree[0].css.color,'#164B6B','the tree given is not changed');
+  const {nodes}=await guideTree();
+  assert.match(guideToHtml({nodes,title:'T',paper:{size:'A4',gray:true}}),/<style>[\s\S]*@page\{size:A4;[\s\S]*<\/style>/);
+});

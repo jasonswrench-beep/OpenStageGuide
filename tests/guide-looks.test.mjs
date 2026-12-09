@@ -267,3 +267,15 @@ test('a guide that already has a look shows it, tells the adapter, and the workb
   assert.equal(lookRadio(a,'field-guide').checked,true);assert.equal(a.n('guide-look-org').value,'Acme');
   assert.equal(a.n('guide-wb-accent').value,'#625014');assert.equal(a.n('guide-wb-org').value,'Acme');
 });
+
+// The Facilitator guide screen's front page choices over the stored look (2026-12-08).
+import {lookWithFront} from '../src/guide-looks.mjs';
+test('the front page choices sent with a facilitator guide are taken over the stored look, and nothing else is',()=>{
+  const stored=JSON.stringify({id:'clearline',accent:'#164B6B',organization:'Old',header:true,titlePage:false});
+  assert.deepEqual(lookWithFront(stored,null),JSON.parse(JSON.stringify(lookWithFront(stored,undefined))));
+  const l=lookWithFront(stored,{titlePage:true,organization:'  New   org ',accent:'#FFFFFF',header:false,id:'storyboard'});
+  assert.equal(l.titlePage,true);assert.equal(l.organization,'New org');
+  assert.equal(l.accent,'#164B6B');assert.equal(l.header,true);assert.equal(l.id,'clearline','only the five front page choices are taken');
+  assert.equal(lookWithFront('',{copyrightPage:true,copyright:'© 2026 X'}).copyright,'© 2026 X','a guide with no look of its own still gets them');
+  assert.equal(lookWithFront(stored,['titlePage']).titlePage,false);
+});
