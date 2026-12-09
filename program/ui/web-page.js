@@ -4,7 +4,9 @@
  * and written as one file: its style sheet and its pictures are inside it. src/guide-html.mjs does the work; this part gets the guide, the program's own icons and
  * gives the file to the author.
  */
-import { guideToHtml } from "../../src/guide-html.mjs";
+import { frontPagesModel, guideToHtml } from "../../src/guide-html.mjs";
+import { NO_RIGHTS_NOTE, frontOfGuide } from "../../src/guide-docx.mjs";
+import { parseLook } from "../../src/guide-looks.mjs";
 import { previewStyles } from "../../src/guide-styles-edit.mjs";
 import { describeGuide } from "./preview.js";
 import { downloadFile, downloadedTail, safeFileName, savedAs, savedNote } from "./word-files.js";
@@ -48,12 +50,55 @@ async function iconPictures(nodes) {
  * The guide's web page as text: the same page File > Save as web page saves and File > Save as PDF has printed.
  * @param {any} guide the guide's document @param {string} name
  */
+/**
+ * The title page and the copyright page the author turned on under Appearance, as the Word file has them (src/guide-docx.mjs, frontOfGuide), and the guide's
+ * paragraphs to put after them: without the guide's own title paragraph when the title page now says it, as in the Word file.
+ * @param {any} state the guide's exported state @param {string} name
+ * @returns {{ front: any, paragraphs: any[] }}
+ */
+export function frontOfPage(state, name) {
+  const look = parseLook(state.look ?? "");
+  const paragraphs = state.paragraphs ?? [];
+  if (!look.titlePage && !look.copyrightPage) return { front: null, paragraphs };
+  const made = frontOfGuide(paragraphs, { title: String(state.title || name), titlePage: look.titlePage, copyrightPage: look.copyrightPage, look, date: new Date() });
+  return {
+    front: { words: made.words, titlePage: look.titlePage, copyrightPage: look.copyrightPage, titleHeading: made.entries.length < paragraphs.length, missingNote: NO_RIGHTS_NOTE },
+    paragraphs: made.entries,
+  };
+}
+
+/**
+ * The title page and the copyright page for the window's own print (File > Print): an element shown only when printing (program/style.css, .print-front),
+ * or null when neither page is chosen. Words go in as text, never as markup.
+ * @param {Document} doc @param {any} guide @param {string} name @returns {HTMLElement | null}
+ */
+export function frontPagesForPrint(doc, guide, name) {
+  const pages = frontPagesModel(frontOfPage(guide.exportState(), name).front);
+  if (!pages.length) return null;
+  const box = doc.createElement("div");
+  box.className = "print-front";
+  for (const p of pages) {
+    const section = doc.createElement("section");
+    section.className = p.cls;
+    section.setAttribute("aria-label", p.label);
+    for (const l of p.lines) {
+      const line = doc.createElement(l.tag);
+      if (l.cls) line.className = l.cls;
+      line.textContent = l.text;
+      section.append(line);
+    }
+    box.append(section);
+  }
+  return box;
+}
+
 async function webPageText(guide, name) {
   const state = guide.exportState();
-  const nodes = describeGuide(state.paragraphs, parseXml, { media: (/** @type {string} */ id) => guide.mediaOf(id), styles: previewStyles(guide.styleEdits(), guide.listStyles()) });
+  const { front, paragraphs } = frontOfPage(state, name);
+  const nodes = describeGuide(paragraphs, parseXml, { media: (/** @type {string} */ id) => guide.mediaOf(id), styles: previewStyles(guide.styleEdits(), guide.listStyles()) });
   if (!nodes.length) throw new Error("This guide is empty, so there is nothing to make a page or a PDF of yet.");
   const icons = await iconPictures(nodes);
-  return guideToHtml({ nodes, title: String(state.title || name), picture: (src) => icons.get(src) ?? null });
+  return guideToHtml({ nodes, title: String(state.title || name), picture: (src) => icons.get(src) ?? null, front });
 }
 
 /** @param {Uint8Array} bytes */

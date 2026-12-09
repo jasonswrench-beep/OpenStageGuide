@@ -22,7 +22,7 @@ import { askParagraphFormat, askTextFormat } from "./format.js";
 import { openStylesPanel } from "./styles-panel.js";
 import { INSERTS, newForm } from "./forms.js";
 import { drawWelcome } from "./welcome.js";
-import { pdfBase64, savePdfFile, saveWebPage } from "./web-page.js";
+import { frontPagesForPrint, pdfBase64, savePdfFile, saveWebPage } from "./web-page.js";
 import { saveForStatistics } from "./stats-file.js";
 import { mountDesk } from "./design-desk.js";
 import { readDesign, designText } from "../../src/design-model.mjs";
@@ -218,6 +218,15 @@ async function savePdf() {
 /** The window's print dialog, with the page set up to print the guide only (program/style.css, "@media print"). What is waiting to be saved is saved first. */
 async function printGuide() {
   if (!(await guideReady()) || !(await settle())) return;
+  // The title page and the copyright page chosen under Appearance go on the first sheets, as in the Word file and the PDF, and only on paper.
+  const front = guideDoc ? frontPagesForPrint(doc, guideDoc, (state.current ?? "guide").replace(/\.guide-project\.json$/i, "")) : null;
+  // Taken away once printing is over ("afterprint": the window's print may return before the sheets are laid out), and before the next print.
+  for (const old of doc.querySelectorAll(".print-front")) old.remove();
+  const work = doc.querySelector(".work");
+  if (front && work) {
+    work.before(front);
+    window.addEventListener("afterprint", () => front.remove(), { once: true });
+  }
   window.print();
 }
 

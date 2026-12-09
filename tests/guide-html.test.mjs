@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {DOMParser} from '@xmldom/xmldom';
 import {started,addModule,addLesson,addBlock} from './helpers/guide-harness.mjs';
 import {describeGuide} from '../program/ui/preview.js';
-import {guideToHtml,nodesToHtml,WEB_CSS} from '../src/guide-html.mjs';
+import {guideToHtml,nodesToHtml,frontPagesHtml,frontPagesModel,WEB_CSS} from '../src/guide-html.mjs';
 import {glanceBody} from '../src/guide-pages.mjs';
 import {readGuide} from '../src/guide-model.mjs';
 import {ICON_FILES,iconUrl} from '../src/guide-cues.mjs';
@@ -123,4 +123,29 @@ test('an empty tree gives a page that says so, and a table of only headings stil
   assert.match(guideToHtml({nodes:[],title:'Empty'}),/This guide is empty/);
   const html=nodesToHtml([{tag:'table',cls:'g-table',children:[{tag:'tr',children:[{tag:'th',attrs:{scope:'col'},children:[{tag:'span',text:'Only'}]}]}]}]);
   assert.match(html,/<thead><tr><th scope="col"><span>Only<\/span><\/th><\/tr><\/thead><tbody><\/tbody>/);
+});
+
+// The title page and the copyright page chosen under Appearance open the web page and the PDF made from it, as they open the Word file
+// (asked on 2026-12-08: the PDF of the facilitator guide had neither).
+test('the title page and the copyright page open the page when they are chosen, each a printed sheet of its own, with every word escaped',async()=>{
+  const {nodes}=await guideTree();
+  const words={title:'Safety <first>',kind:'Facilitator guide',organization:'Acme & Co',revised:'Revised May 2026',rights:['© 2026 Acme'],made:'This copy was made on December 8, 2026.'};
+  const html=guideToHtml({nodes,title:'Web guide',front:{words,titlePage:true,copyrightPage:true,titleHeading:true}});
+  const main=html.slice(html.indexOf('<main'));
+  assert.ok(main.indexOf('aria-label="Title page"')<main.indexOf('aria-label="Copyright page"')&&main.indexOf('aria-label="Copyright page"')<main.indexOf('<h2'),'title page, then copyright page, then the guide');
+  assert.match(main,/<h1 class="g-front-name">Safety &lt;first&gt;<\/h1>/,'the title is the page\'s heading, escaped');
+  assert.match(main,/<p class="g-front-org">Acme &amp; Co<\/p>/);
+  assert.match(main,/<p>© 2026 Acme<\/p><p>Revised May 2026<\/p><p>This copy was made on December 8, 2026\.<\/p><\/section>/,'the copyright page ends with the rights, the revision and the day made');
+  assert.match(WEB_CSS,/@media print\{[^}]*\}?[^@]*\.g-front\{[^}]*break-after:page/,'each is a sheet of its own on paper');
+});
+
+test('only the chosen page is made; with neither chosen, or no words, the page is as it was',async()=>{
+  const words={title:'T',kind:'Facilitator guide',organization:'',revised:'',rights:[],made:'Made.'};
+  assert.equal(frontPagesModel({words,titlePage:false,copyrightPage:true,missingNote:'No rights.'}).map(p=>p.label).join(),'Copyright page');
+  assert.deepEqual(frontPagesModel({words,titlePage:false,copyrightPage:true,missingNote:'No rights.'})[0].lines.map(l=>l.text),['T','Facilitator guide','No rights.','Made.'],'with no rights stated, the copyright page says how to state them');
+  assert.equal(frontPagesModel({words,titlePage:true,copyrightPage:false})[0].lines.find(l=>l.cls==='g-front-name').tag,'p','the title is not a second heading when the guide keeps its own title paragraph');
+  assert.equal(frontPagesHtml({words,titlePage:false,copyrightPage:false}),'');
+  assert.equal(frontPagesHtml(null),'');
+  const {nodes}=await guideTree();
+  assert.equal(guideToHtml({nodes,title:'Web guide',front:null}),guideToHtml({nodes,title:'Web guide'}));
 });

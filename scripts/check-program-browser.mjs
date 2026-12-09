@@ -801,6 +801,21 @@ try{
   ok(/<w:vAlign w:val="center"\/>/.test(firstSections[0]||'')&&/<w:vAlign w:val="bottom"\/>/.test(firstSections[1]||''),'the Word file opens with a centred title page and a copyright page, each a section of its own');
   const front=frontDoc.slice(0,frontDoc.indexOf(firstSections[1])).replace(/<[^>]+>/g,' ');
   ok(/Acme Training[\s\S]*Facilitator guide[\s\S]*© 2026 Acme Training[\s\S]*This copy was made on/.test(front),'with the organization, what the guide is, the copyright line and the day it was made');
+  ok(/not shown in the guide here: they open the Word file, the PDF, the web page, a printed copy and the workbook/.test(await ff.locator('#guide-look-note').innerText()),'Apply says where the two pages are, since the guide on the screen does not show them');
+  // The web page (and the PDF, which is printed from it) and File > Print open with the same two pages (asked on 2026-12-08: the PDF had neither).
+  await fpage.getByRole('menuitem',{name:/^File/}).click();
+  const [frontWeb]=await Promise.all([fpage.waitForEvent('download',{timeout:30000}),fpage.getByRole('menuitem',{name:/Save as web page/}).click()]);
+  const frontWebPath=path.join(RUN,'front-pages.html');
+  await frontWeb.saveAs(frontWebPath);
+  const webMain=fs.readFileSync(frontWebPath,'utf8').split('<main')[1]||'';
+  ok(/^[^>]*>\s*<section class="g-front g-front-title" aria-label="Title page"><p class="g-front-org">Acme Training<\/p>/.test(webMain)&&/aria-label="Copyright page">[\s\S]*© 2026 Acme Training[\s\S]*This copy was made on/.test(webMain),'the web page and the PDF open with the title page and the copyright page');
+  await fpage.evaluate(()=>{window.__printed=0;window.print=()=>{window.__printed++;};});
+  await fpage.getByRole('menuitem',{name:/^File/}).click();
+  await fpage.getByRole('menuitem',{name:/^Print/}).click();
+  await fpage.waitForFunction(()=>window.__printed===1,null,{timeout:10000});
+  ok(await fpage.locator('.print-front section').count()===2&&!(await fpage.locator('.print-front').isVisible()),'File > Print puts the two pages first on paper, and not on the screen');
+  await fpage.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  ok(await fpage.locator('.print-front').count()===0,'and takes them away once printing is over');
   // ---- the home screen: Clear previous guides leaves the guides off the list and deletes nothing; Open guide still lists them; the list can be brought back
   await fpage.getByRole('menuitem',{name:/^File/}).click();
   await fpage.getByRole('menuitem',{name:/Close guide/}).click();

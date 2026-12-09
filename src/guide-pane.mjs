@@ -1491,10 +1491,16 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     // (seen in real Word, 2026-11-06: the pane said "no look yet" and showed Clearline for a guide started in the Storyboard look).
     drawLook();shareLookWithWorkbook();
     offerStoryboardCues();
-    return {styles,hf,name:lookName(s.id)};
+    return {styles,hf,name:lookName(s.id),front:{title:s.titlePage,copyright:s.copyrightPage,organization:!!s.organization}};
   }
-  function lookReport({styles,hf,name}){
+  function lookReport({styles,hf,name,front}){
     const parts=[`The ${name} look is applied.`];
+    // The two pages are not drawn in the guide on the screen, so the author is told where they are (asked about on 2026-12-08: "I do not get a cover page").
+    if(front&&(front.title||front.copyright)){
+      const which=front.title&&front.copyright?'The title page and the copyright page are':front.title?'The title page is':'The copyright page is';
+      const w=doc.defaultView,program=!!(w&&w.parent&&w.parent!==w); // in Word, the document is the Word file itself, and only the workbook is made from it
+      parts.push(`${which} not shown in the guide here: ${front.title&&front.copyright?'they open':'it opens'} ${program?'the Word file, the PDF, the web page, a printed copy and the workbook':'the participant workbook'}.${front.title&&!front.organization?' Type your name or organization above to put it on the title page.':''}`);
+    }
     if(styles.refused.length){
       const byStyle=new Map();
       for(const f of styles.refused)byStyle.set(f.style,[...(byStyle.get(f.style)||[]),f.what]);

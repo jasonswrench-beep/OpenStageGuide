@@ -138,6 +138,14 @@ p{margin:0 0 .6rem}
 .g-quote{margin:1rem 0 .2rem 1rem;padding-left:.9rem;border-left:4px solid var(--accent);font-style:italic}
 .g-quoteby{margin:0 0 1rem 1rem;color:var(--muted)}
 .g-cite{font-weight:600}
+.g-front{display:flex;flex-direction:column;min-height:30rem;padding:2rem 0;margin:0 0 2rem;border-bottom:1px solid var(--line)}
+.g-front-title{justify-content:center;text-align:center}
+.g-front-copyright{justify-content:flex-end;font-size:.9rem}
+.g-front-org{font-size:1.1rem;margin:0 0 2rem}
+h1.g-front-name,p.g-front-name{font-size:2.1rem;line-height:1.2;font-weight:700;margin:0 0 1rem;color:var(--shell)}
+.g-front-kind{font-size:1.25rem;margin:0 0 2rem}
+.g-front-copyright .g-front-first{font-weight:600;margin:0}
+.g-front-copyright p{margin:0 0 .4rem}
 .g-check{margin-right:.3rem}
 .g-rule{border-bottom:1px solid var(--text);height:1.7rem;margin:0 0 .2rem}
 .g-box{border:1px solid var(--text);margin:.4rem 0 .8rem;min-height:3.5rem}
@@ -153,14 +161,39 @@ table.g-table th,table.g-table td{border:1px solid var(--line);padding:.35rem .5
 table.g-table th{background:var(--tint)}
 table.g-table img{max-width:100%;height:auto}
 @media (forced-colors:active){.g-rule,.g-box,.g-fieldline,.g-card,table.g-table th,table.g-table td{border-color:CanvasText}h4.g-form,.g-quote,.g-notes,.g-cue.facilitator{border-left-color:CanvasText}}
-@media print{body{background:#fff;color:#000}.skip{display:none}main{max-width:none;padding:0}a{color:inherit;text-decoration:none}h1,h2,h3,h4{break-after:avoid}table.g-table,.g-card,.g-quote,.g-notes{break-inside:avoid}.g-picture{break-inside:avoid}}
+@media print{body{background:#fff;color:#000}.skip{display:none}main{max-width:none;padding:0}a{color:inherit;text-decoration:none}h1,h2,h3,h4{break-after:avoid}.g-front{border:0;margin:0;padding:0;height:calc(100vh - 2px);break-after:page;page-break-after:always}table.g-table,.g-card,.g-quote,.g-notes{break-inside:avoid}.g-picture{break-inside:avoid}}
 `.trim();
 
 /**
- * The whole page as text. `nodes` is the tree from describeGuide; `title` names the guide; `picture(src)` supplies the data address of the program's own icons.
- * @param {{ nodes: any[], title: string, lang?: string, picture?: (src: string) => string | null }} spec
+ * The title page and the copyright page at the front of the page, as the Word file has them (src/front-pages.mjs gives the words). `front` is
+ * {words, titlePage, copyrightPage, titleHeading}: `titleHeading` is true when the guide's own title paragraph was taken out for the title page, so the
+ * title page's title is the page's heading. Each page is {cls, label, lines:[{tag, cls, text}]}; [] when neither page is chosen.
+ * @param {{ words: any, titlePage?: boolean, copyrightPage?: boolean, titleHeading?: boolean } | null | undefined} front
  */
-export function guideToHtml({nodes,title,lang='en',picture}){
+export function frontPagesModel(front){
+  if(!front?.words||(!front.titlePage&&!front.copyrightPage))return [];
+  const w=front.words,pages=[];
+  const lines=list=>list.filter(l=>l.text).map(l=>({tag:l.tag||'p',cls:l.cls||'',text:String(l.text)}));
+  if(front.titlePage)pages.push({cls:'g-front g-front-title',label:'Title page',lines:lines([
+    {cls:'g-front-org',text:w.organization},{tag:front.titleHeading?'h1':'p',cls:'g-front-name',text:w.title},{cls:'g-front-kind',text:w.kind},{cls:'g-front-revised',text:w.revised}])});
+  if(front.copyrightPage){
+    const rights=w.rights?.length?w.rights:(front.missingNote?[front.missingNote]:[]);
+    pages.push({cls:'g-front g-front-copyright',label:'Copyright page',lines:lines([
+      {cls:'g-front-first',text:w.title},{text:w.kind},{text:w.organization},...rights.map(text=>({text})),{text:w.revised},{text:w.made}])});
+  }
+  return pages;
+}
+/** The same pages as markup, every word escaped. '' when neither page is chosen. */
+export function frontPagesHtml(front){
+  return frontPagesModel(front).map(p=>`<section class="${p.cls}" aria-label="${esc(p.label)}">${p.lines.map(l=>`<${l.tag}${l.cls?` class="${l.cls}"`:''}>${esc(l.text)}</${l.tag}>`).join('')}</section>`).join('\n');
+}
+
+/**
+ * The whole page as text. `nodes` is the tree from describeGuide; `title` names the guide; `picture(src)` supplies the data address of the program's own icons.
+ * `front` puts the title page and the copyright page first (frontPagesHtml).
+ * @param {{ nodes: any[], title: string, lang?: string, picture?: (src: string) => string | null, front?: any }} spec
+ */
+export function guideToHtml({nodes,title,lang='en',picture,front=null}){
   const name=String(title||'Guide').replace(/\s+/g,' ').trim().slice(0,200)||'Guide';
   if(!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(lang))throw new Error('The language of the page is not one a page can name.');
   const options=withAnchors(nodes,{picture});
@@ -181,7 +214,7 @@ ${WEB_CSS}
 <body>
 <a class="skip" href="#main">Skip to the guide</a>
 <main id="main">
-${body||'<p class="g-empty">This guide is empty.</p>'}
+${frontPagesHtml(front)}${front&&(front.titlePage||front.copyrightPage)?'\n':''}${body||'<p class="g-empty">This guide is empty.</p>'}
 </main>
 </body>
 </html>

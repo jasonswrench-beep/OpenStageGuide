@@ -435,4 +435,17 @@ dialog:has(.si-table) { width: min(900px, 96vw); max-width: 96vw; }
           border: 0; box-shadow: none; border-radius: 0; max-width: none; margin: 0; padding: 0; background: #fff; color: #000; }
   .page h1, .page h2, .page h3, .page h4 { break-after: avoid; }
   .page table, .page .g-card, .page .g-notes, .page .g-quote, .page img { break-inside: avoid; }
+  /* The title page and the copyright page chosen under Appearance, each a sheet of its own, before the guide (program/ui/web-page.js, frontPagesForPrint). */
+  .print-front { display: block; color: #000; font-family: "Segoe UI", system-ui, sans-serif; }
+  .print-front .g-front { display: flex; flex-direction: column; height: calc(100vh - 2px); break-after: page; page-break-after: always; margin: 0; }
+  .print-front .g-front-title { justify-content: center; text-align: center; }
+  .print-front .g-front-copyright { justify-content: flex-end; font-size: 10pt; }
+  .print-front .g-front-org { font-size: 14pt; margin: 0 0 24pt; }
+  .print-front .g-front-name { font-size: 28pt; line-height: 1.2; font-weight: 700; margin: 0 0 12pt; }
+  .print-front .g-front-kind { font-size: 16pt; margin: 0 0 24pt; }
+  .print-front .g-front-copyright p { margin: 0 0 5pt; }
+  .print-front .g-front-copyright .g-front-first { font-weight: 600; margin: 0; }
 }
+/* Only ever on paper. */
+.print-front { display: none; }
+@media print { .print-front { display: block; } }
