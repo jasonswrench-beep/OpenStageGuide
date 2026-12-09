@@ -23,6 +23,7 @@ import {leakCheck} from './workbook-leak.mjs';
 import {toBase64,pictureSize,PICTURE_WIDTHS,PICTURE_HELP} from './image-prepare.mjs';
 import {matchPictures,slideBlock,slideTextLines,MAX_SLIDES_AT_ONCE,MAX_TOTAL_PICTURE_BYTES} from './guide-slides.mjs';
 import {GUIDE_LOOKS,cleanLook,parseLook,resolveGuideLook,lookSpecs,headerPackage,footerPackage} from './guide-looks.mjs';
+import {RIGHTS,RIGHTS_IDS,rightsBadge,cleanRights} from './front-pages.mjs';
 import {screensOf,narrationStats,elearningIssues,screenBlocks,scriptText,scriptFiles,scriptFileName,WORDS_PER_MINUTE} from './guide-elearning.mjs';
 import {authorProject,authorZipName} from './guide-author.mjs';
 import {toolFor,GUIDE_SECTIONS} from './guide-tools.mjs';
@@ -1440,8 +1441,31 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     $('guide-start-look').value=START_LOOK;
   }
   const chosenGuideLook=()=>GUIDE_LOOKS.find(l=>guideLookInputs.get(l.id)?.checked)?.id||'clearline';
-  const readLookForm=()=>({id:chosenGuideLook(),accent:$('guide-look-accent').value,organization:$('guide-look-org').value,header:!!$('guide-look-header').checked,copyright:$('guide-look-copyright').value,revised:$('guide-look-revised').value,titlePage:!!$('guide-look-titlepage').checked,copyrightPage:!!$('guide-look-copyrightpage').checked});
+  const readLookForm=()=>({id:chosenGuideLook(),accent:$('guide-look-accent').value,organization:$('guide-look-org').value,header:!!$('guide-look-header').checked,copyright:$('guide-look-copyright').value,revised:$('guide-look-revised').value,titlePage:!!$('guide-look-titlepage').checked,copyrightPage:!!$('guide-look-copyrightpage').checked,authors:$('guide-look-authors').value,rights:$('guide-look-rights').value});
+  // The kinds of copyright, in both forms that have the choice (filled once, from front-pages.mjs).
+  function fillRights(){
+    for(const select of doc.querySelectorAll('select[data-rights]')){
+      if(select.options.length)continue;
+      select.replaceChildren(...RIGHTS_IDS.map(id=>{const o=doc.createElement('option');o.value=id;o.textContent=RIGHTS[id].label;return o;}));
+      select.addEventListener('change',()=>drawRightsHelp(select));
+    }
+  }
+  // Under a choice: the kind's badge and, in Creative Commons' own words for theirs, what it lets others do.
+  function drawRightsHelp(select){
+    const box=select?doc.querySelector(`[data-rights-help="${select.id}"]`):null;
+    if(!box)return;
+    const id=cleanRights(select.value),b=rightsBadge(id),img=box.querySelector('img'),mark=box.querySelector('.guide-rights-mark'),words=box.querySelector('p');
+    if(img){
+      if(b){img.src=`data:image/png;base64,${b.png}`;img.alt=`${RIGHTS[id].label} badge`;img.hidden=false;}else{img.removeAttribute('src');img.alt='';img.hidden=true;}
+    }
+    if(mark)mark.hidden=id!=='all-rights';
+    if(words)words.textContent=RIGHTS[id].help;
+    // The credit to Creative Commons is for their words: shown with theirs, not with traditional copyright's.
+    const credit=box.nextElementSibling;
+    if(credit?.classList?.contains('guide-rights-credit'))credit.hidden=id==='all-rights';
+  }
   function drawLook(){
+    fillRights();
     $('guide-look-now').textContent=look
       ?`This guide uses the ${lookName(look.id)} look${look.accent?`, accent color ${look.accent}`:''}${look.header?', with a running header and footer':''}.`
       :'This guide has no look yet, so it uses the standard styles. Open "Change the look" to choose one.';
@@ -1450,6 +1474,7 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     $('guide-look-accent').value=s.accent;$('guide-look-org').value=s.organization;$('guide-look-header').checked=s.header;
     $('guide-look-copyright').value=s.copyright;$('guide-look-revised').value=s.revised;
     $('guide-look-titlepage').checked=s.titlePage;$('guide-look-copyrightpage').checked=s.copyrightPage;
+    $('guide-look-authors').value=s.authors;$('guide-look-rights').value=s.rights;drawRightsHelp($('guide-look-rights'));
   }
   // The workbook starts from the guide's look unless the author has already chosen one for it.
   function shareLookWithWorkbook(){
@@ -2239,9 +2264,11 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
   const workbookAsPdf=()=>inProgram()&&!!$('guide-wb-format-pdf').checked;
   // The front pages' choices are the look's (Look & pages): the screen shows the look's, and a change here is kept in the look.
   function drawFacilitator(){
+    fillRights();
     const s=look||cleanLook(null);
     $('guide-fg-titlepage').checked=s.titlePage;$('guide-fg-copyrightpage').checked=s.copyrightPage;
     $('guide-fg-org').value=s.organization;$('guide-fg-copyright').value=s.copyright;$('guide-fg-revised').value=s.revised;
+    $('guide-fg-authors').value=s.authors;$('guide-fg-rights').value=s.rights;drawRightsHelp($('guide-fg-rights'));
     $('guide-fg-look').textContent=look?`The guide is made in the ${lookName(look.id)} look${look.accent?`, accent color ${look.accent}`:''}${look.header?', with a running header and footer':''}.`:'The guide has no look of its own yet, so it is made in the standard styles.';
     let saved=null;try{saved=JSON.parse(storage?.getItem(FACILITATOR_KEY)||'null');}catch{saved=null;}
     if(saved&&typeof saved==='object'){
@@ -2259,7 +2286,8 @@ export function mountGuidePane(doc,{adapter,soon=fn=>setTimeout(fn,600),timeoutM
     const paper={size:$('guide-fg-page-a4').checked?'A4':'Letter',gray:!!$('guide-fg-print-gray').checked};
     try{storage?.setItem(FACILITATOR_KEY,JSON.stringify({gray:paper.gray,a4:paper.size==='A4',format:what}));}catch{/* nothing remembered is no harm */}
     const front={titlePage:!!$('guide-fg-titlepage').checked,copyrightPage:!!$('guide-fg-copyrightpage').checked,
-      organization:$('guide-fg-org').value,copyright:$('guide-fg-copyright').value,revised:$('guide-fg-revised').value};
+      organization:$('guide-fg-org').value,copyright:$('guide-fg-copyright').value,revised:$('guide-fg-revised').value,
+      authors:$('guide-fg-authors').value,rights:$('guide-fg-rights').value};
     // Kept in the look, so Look & pages, the workbook and File > Save as... all use the same choices. When the running footer shows the organization,
     // the copyright line or the revision date, the look is applied again so the footer says the new words; otherwise only the stored choices change.
     if(look){

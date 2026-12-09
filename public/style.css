@@ -178,3 +178,10 @@ body:has(#view-guide:not([hidden])) .guide-nav{display:none}#view-guide .guide-o
 #view-guide .guide-align-item h3{margin:0 0 4px;font-size:13px}
 #view-guide .guide-align-item p{margin:2px 0;font-size:12px}
 #view-guide .guide-align-gap{color:#8a3b12;font-weight:600}
+
+/* The kind of copyright: its badge and what it lets others do (Look & pages, Facilitator guide) */
+.guide-rights-help{display:flex;gap:.6rem;align-items:flex-start;margin:.4rem 0}
+.guide-rights-help img{flex:none;margin-top:.15rem}
+.guide-rights-help p{margin:0}
+.guide-rights-credit{font-size:.8em}
+.guide-rights-mark{flex:none;display:inline-flex;align-items:center;justify-content:center;width:31px;height:31px;border:2px solid currentColor;border-radius:4px;font-size:22px;font-weight:700;line-height:1}

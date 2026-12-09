@@ -346,9 +346,16 @@
 <input id="guide-look-copyright" type="text" autocomplete="off" maxlength="120">
 <label for="guide-look-revised">Revision date (optional, in the footer)</label>
 <input id="guide-look-revised" type="text" autocomplete="off" maxlength="40">
+<label for="guide-look-authors">Authors, one to a line (optional, on the front pages), like Ann Lee or Ann Lee, editor</label>
+<textarea id="guide-look-authors" rows="3" autocomplete="off" spellcheck="false"></textarea>
+<label for="guide-look-rights">Kind of copyright (on the copyright page)</label>
+<select id="guide-look-rights" data-rights></select>
+<div class="guide-rights-help" data-rights-help="guide-look-rights" role="status" aria-live="polite"><span class="guide-rights-mark" aria-hidden="true" hidden>©</span><img alt="" width="88" height="31" hidden><p class="hint"></p></div>
+<p class="hint guide-rights-credit">The descriptions are from <a href="https://creativecommons.org/share-your-work/use-remix/cc-licenses/" target="_blank" rel="noopener">creativecommons.org</a>. Except where otherwise <a href="https://creativecommons.org/policies/#license" target="_blank" rel="noopener">noted</a>, content on this site is licensed under a <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons Attribution 4.0 International license</a>.</p>
+<p class="hint">If the guide has a Licence and permissions page (Reference pages), the copyright page uses its words instead.</p>
 <fieldset class="guide-audience"><legend>Front pages of the Word file and the workbook</legend>
-<label class="guide-check" for="guide-look-titlepage"><input id="guide-look-titlepage" type="checkbox"> A title page <span class="hint">The organization, the title, what the document is and the revision date, on a page of its own</span></label>
-<label class="guide-check" for="guide-look-copyrightpage"><input id="guide-look-copyrightpage" type="checkbox"> A copyright page <span class="hint">The copyright line above, the words of your Licence and permissions page, the revision date and the day the copy was made</span></label>
+<label class="guide-check" for="guide-look-titlepage"><input id="guide-look-titlepage" type="checkbox"> A title page <span class="hint">The organization, the title, what the document is, the authors and the revision date, on a page of its own</span></label>
+<label class="guide-check" for="guide-look-copyrightpage"><input id="guide-look-copyrightpage" type="checkbox"> A copyright page <span class="hint">The authors, the copyright line and the kind of copyright above, the words of your Licence and permissions page, the revision date and the day the copy was made</span></label>
 </fieldset>
 <button id="guide-look-apply" type="button" class="primary">Apply this look</button>
 <p id="guide-look-note" class="hint" role="status" aria-live="polite"></p>
@@ -966,12 +973,20 @@ a. True
 <h1 id="guide-facilitator-heading" tabindex="-1">Facilitator guide</h1>
 <p class="hint">The whole guide, for the person who runs the session: every block, the facilitator notes and the answer keys, as a file of its own. Your guide is not changed. Make it again whenever the guide changes.</p>
 <h2>Front pages</h2>
-<label class="guide-check" for="guide-fg-titlepage"><input id="guide-fg-titlepage" type="checkbox"> A title page <span class="hint">Your organization, the title, "Facilitator guide" and the revision date, on a page of its own</span></label>
-<label class="guide-check" for="guide-fg-copyrightpage"><input id="guide-fg-copyrightpage" type="checkbox"> A copyright page <span class="hint">The copyright line, the words of your Licence and permissions page, the revision date and the day the copy was made</span></label>
-<label for="guide-fg-org">Your name or organization (optional)</label>
+<label class="guide-check" for="guide-fg-titlepage"><input id="guide-fg-titlepage" type="checkbox"> A title page <span class="hint">Your organization, the title, "Facilitator guide", the authors and the revision date, on a page of its own</span></label>
+<label class="guide-check" for="guide-fg-copyrightpage"><input id="guide-fg-copyrightpage" type="checkbox"> A copyright page <span class="hint">The authors, the copyright line and the kind of copyright, the words of your Licence and permissions page, the revision date and the day the copy was made</span></label>
+<label for="guide-fg-authors">Authors, one to a line (optional), like Ann Lee or Ann Lee, editor</label>
+<textarea id="guide-fg-authors" rows="3" autocomplete="off" spellcheck="false"></textarea>
+<label for="guide-fg-org">Your organization (optional)</label>
 <input id="guide-fg-org" type="text" autocomplete="off" maxlength="120">
 <label for="guide-fg-copyright">Copyright line, like © 2026 Your organization (optional)</label>
 <input id="guide-fg-copyright" type="text" autocomplete="off" maxlength="120">
+<label for="guide-fg-rights">Kind of copyright</label>
+<select id="guide-fg-rights" data-rights></select>
+<div class="guide-rights-help" data-rights-help="guide-fg-rights" role="status" aria-live="polite"><span class="guide-rights-mark" aria-hidden="true" hidden>©</span><img alt="" width="88" height="31" hidden><p class="hint"></p></div>
+<p class="hint guide-rights-credit">The descriptions are from <a href="https://creativecommons.org/share-your-work/use-remix/cc-licenses/" target="_blank" rel="noopener">creativecommons.org</a>. Except where otherwise <a href="https://creativecommons.org/policies/#license" target="_blank" rel="noopener">noted</a>, content on this site is licensed under a <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons Attribution 4.0 International license</a>.</p>
+<p class="hint">If the guide has a Licence and permissions page (Reference pages), the copyright page uses its words instead.</p>
+<p class="hint">With no copyright line typed, the line is made for you: © the year and your organization, or else the authors.</p>
 <label for="guide-fg-revised">Revision date (optional)</label>
 <input id="guide-fg-revised" type="text" autocomplete="off" maxlength="40">
 <p class="hint">These are the same as under Look &amp; pages, and are kept with the guide: a change here is a change there too.</p>

@@ -88,14 +88,14 @@ test('choosing a tool asks for that tool, and the other commands do their own th
   assert.deepEqual(m.calls,[['new'],['open'],['close'],['search'],['keys'],['updates'],['about']]);
 });
 
-test('the search and the keys have their suite keys, and the navy bar has three buttons for what is done all the time',()=>{
+test('the search and the keys have their suite keys, and the navy bar has two buttons for what is done all the time (the workbook and the facilitator guide are under Make)',()=>{
   const m=make();
   const help=menuEntries(m.menus,'help');
   assert.equal(help.find(i=>i.label==='Search for a command...').keys,'Ctrl+K');
   assert.equal(help.find(i=>i.label==='Keyboard keys').keys,'Ctrl+/');
-  assert.deepEqual(m.quick.map(q=>q.label),['Review guide','Update guide','Make workbook']);
-  m.quick[0].run();m.quick[1].run();m.quick[2].run();
-  assert.deepEqual(m.calls,[['tool','reviewGuide'],['update'],['tool','participantWorkbook']]);
+  assert.deepEqual(m.quick.map(q=>q.label),['Review guide','Update guide']);
+  m.quick[0].run();m.quick[1].run();
+  assert.deepEqual(m.calls,[['tool','reviewGuide'],['update']]);
   assert.ok(m.quick.length<=5,'at most five buttons on the bar');
 });
 

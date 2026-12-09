@@ -89,8 +89,8 @@ export function startFrame(doc, shell) {
       el(doc, "span", { class: "bar-context-state", "data-state": saveState, text: SAVE_WORDS[saveState] ?? "" }),
     );
     if (!SAVE_WORDS[saveState]) contextHost.lastElementChild?.setAttribute("hidden", "");
-    quick.forEach((cmd, i) => {
-      const button = el(doc, "button", { type: "button", class: i === quick.length - 1 ? "bar-button primary" : "bar-button", title: cmd.title ?? cmd.label }, cmd.icon ? uiIcon(doc, cmd.icon) : "", el(doc, "span", { text: cmd.label }));
+    quick.forEach((cmd) => {
+      const button = el(doc, "button", { type: "button", class: cmd.primary ? "bar-button primary" : "bar-button", title: cmd.title ?? cmd.label }, cmd.icon ? uiIcon(doc, cmd.icon) : "", el(doc, "span", { text: cmd.label }));
       button.addEventListener("click", () => cmd.run());
       buttonsHost.append(button);
     });

@@ -33,6 +33,7 @@ export { uiIcon };
  * @property {() => boolean} [enabled]  Whether it can be used now; asked each time its menu opens.
  * @property {() => boolean} [checked]  For an item that is on or off: asked each time its menu opens.
  * @property {() => string} [labelNow]  A label that changes: asked each time its menu opens.
+ * @property {boolean} [primary]  On the bar: drawn as the filled button.
  *
  * @typedef {MenuCommand | "-"} MenuEntry
  *

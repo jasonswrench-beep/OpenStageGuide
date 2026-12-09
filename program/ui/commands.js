@@ -247,7 +247,6 @@ export function buildMenus(ctx) {
   const quick = [
     { label: "Review guide", icon: "list-checks", title: "Find missing text, objectives, unfinished prompts and timing issues", run: () => ctx.openTool("reviewGuide") },
     { label: "Update guide", icon: "refresh-cw", title: "Renumber the headings and forms, and correct the times", run: ctx.updateGuide },
-    { label: "Make workbook", icon: "book-open", title: "Make the participant workbook", run: () => ctx.openTool("participantWorkbook") },
   ];
   return { menus: [file, edit, insert, format, view, design, ...middle, help], quick };
 }

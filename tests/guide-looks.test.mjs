@@ -13,7 +13,7 @@ const spec=(specs,name)=>specs.find(s=>s.name===name);
 test('a look is cleaned into a complete, safe set of choices',()=>{
   assert.deepEqual(cleanLook(null),DEFAULT_LOOK);
   assert.deepEqual(cleanLook({id:'nonsense',accent:'zzz',organization:'  Acme\n  Learning ',header:1,copyright:'x'.repeat(300),revised:' 3 Nov 2026 '}),
-    {id:'clearline',accent:'',organization:'Acme Learning',header:true,copyright:'x'.repeat(120),revised:'3 Nov 2026',titlePage:false,copyrightPage:false});
+    {id:'clearline',accent:'',organization:'Acme Learning',header:true,copyright:'x'.repeat(120),revised:'3 Nov 2026',titlePage:false,copyrightPage:false,authors:'',rights:'all-rights'});
   // The front pages are on only when the stored value is exactly true.
   assert.deepEqual([cleanLook({titlePage:true,copyrightPage:'yes'}).titlePage,cleanLook({titlePage:true,copyrightPage:'yes'}).copyrightPage],[true,false]);
   assert.equal(cleanLook({id:'field-guide',accent:'164b6b'}).accent,'#164B6B','a missing # is added and the letters are made capitals');
@@ -181,7 +181,7 @@ test('a guide with no look says so; applying one tells the adapter, changes the 
   const state=a.adapter.lookState();
   assert.equal(state.theme.headingFont,'Georgia');assert.equal(state.theme.navy,'543D67');
   assert.equal(state.applied.length,1);assert.equal(state.applied[0][0].name,'Normal');
-  assert.deepEqual(settingsOf(a),{id:'editorial-study',accent:'#543D67',organization:'Acme Learning',header:false,copyright:'',revised:'',titlePage:false,copyrightPage:false});
+  assert.deepEqual(settingsOf(a),{id:'editorial-study',accent:'#543D67',organization:'Acme Learning',header:false,copyright:'',revised:'',titlePage:false,copyrightPage:false,authors:'',rights:'all-rights'});
   assert.match(a.n('guide-look-now').textContent,/This guide uses the Editorial Study look, accent color #543D67\./);
   assert.match(a.n('guide-status').textContent,/The Editorial Study look is applied\./);
   assert.equal(state.headerFooter.length,0,'no header or footer was asked for, so none was touched');
@@ -278,4 +278,40 @@ test('the front page choices sent with a facilitator guide are taken over the st
   assert.equal(l.accent,'#164B6B');assert.equal(l.header,true);assert.equal(l.id,'clearline','only the five front page choices are taken');
   assert.equal(lookWithFront('',{copyrightPage:true,copyright:'© 2026 X'}).copyright,'© 2026 X','a guide with no look of its own still gets them');
   assert.equal(lookWithFront(stored,['titlePage']).titlePage,false);
+});
+
+// Authors and the kind of copyright on the front pages (asked for on 2026-12-09).
+import {frontWords,titlePageXml,copyrightPageXml,RIGHTS,authorList,authorsInWords} from '../src/front-pages.mjs';
+import {frontPagesModel} from '../src/guide-html.mjs';
+test('the authors and the kind of copyright are kept with the look, cleaned, and only the known kinds',()=>{
+  const l=cleanLook({authors:'  Ann Lee \n\nBo Park, editor\r\n'+'x'.repeat(200),rights:'cc-by'});
+  assert.equal(l.authors,'Ann Lee\nBo Park, editor\n'+'x'.repeat(120));
+  assert.equal(l.rights,'cc-by');
+  assert.equal(cleanLook({rights:'cc-everything'}).rights,'all-rights','anything unknown is traditional copyright');assert.equal(cleanLook({}).authors,'');
+  assert.equal(authorList(Array.from({length:20},(_,i)=>`P${i}`).join('\n')).length,12,'at most twelve');
+  assert.equal(lookWithFront('',{authors:'Ann Lee',rights:'all-rights'}).rights,'all-rights','the Facilitator guide screen sends them too');
+  assert.equal(authorsInWords(['Ann Lee','Bo Park','Cy Tan']),'Ann Lee, Bo Park, and Cy Tan');
+  assert.equal(authorsInWords(['Ann Lee','Bo Park, editor']),'Ann Lee; Bo Park, editor','a role keeps the names apart');
+});
+test('the title page names the authors, and the copyright page the authors and the kind of copyright, with a line made when none was typed',()=>{
+  const date=new Date(2026,11,9);
+  const w=frontWords({title:'Reframing conflict',kind:'Facilitator guide',look:cleanLook({organization:'Acme',authors:'Ann Lee\nBo Park',rights:'cc-by-nc'}),date});
+  assert.deepEqual(w.titlePage,['Acme','Reframing conflict','Facilitator guide','Ann Lee','Bo Park']);
+  assert.equal(w.authorsLine,'Authors: Ann Lee and Bo Park');
+  assert.deepEqual(w.rights,['© 2026 Acme',RIGHTS['cc-by-nc'].statement]);
+  assert.match(RIGHTS['cc-by-nc'].statement,/Attribution-NonCommercial 4\.0 International License \(CC BY-NC 4\.0\).*creativecommons\.org\/licenses\/by-nc\/4\.0\//);
+  const typed=frontWords({title:'T',kind:'K',look:cleanLook({copyright:'© 2025 Ours',authors:'Ann Lee',rights:'all-rights'}),date});
+  assert.deepEqual(typed.rights,['© 2025 Ours',RIGHTS['all-rights'].statement]);assert.equal(typed.authorsLine,'Author: Ann Lee');
+  assert.deepEqual(frontWords({title:'T',kind:'K',look:cleanLook({authors:'Ann Lee',rights:'all-rights'}),date}).rights[0],'© 2026 Ann Lee','with no organization the authors hold it');
+  assert.deepEqual(frontWords({title:'T',kind:'K',look:cleanLook({organization:'Acme',rights:'cc0'}),date}).rights,[RIGHTS.cc0.statement],'public domain has no © line');
+  assert.deepEqual(frontWords({title:'T',kind:'K',look:cleanLook({organization:'Acme'}),date}).rights,['© 2026 Acme',RIGHTS['all-rights'].statement],'no kind chosen is traditional copyright');
+  assert.deepEqual(frontWords({title:'T',kind:'K',look:cleanLook({copyright:'(c) 2026 Ours'}),date}).rights[0],'© 2026 Ours','(c) is written as ©');
+  assert.deepEqual(frontWords({title:'T',kind:'K',look:cleanLook({copyright:'2026 Ours'}),date}).rights[0],'© 2026 Ours','a typed line gets its ©');
+  assert.equal(frontWords({title:'T',kind:'K',look:cleanLook({}),date,missingNote:'Name a holder.'}).copyrightPage.includes('Name a holder.'),true,'with no holder named, the note says so');
+  const title=titlePageXml(w),copy=copyrightPageXml(w);
+  assert.ok(title.indexOf('Facilitator guide')<title.indexOf('Ann Lee')&&title.indexOf('Ann Lee')<title.indexOf('Bo Park'));
+  assert.match(copy,/Authors: Ann Lee and Bo Park[\s\S]*© 2026 Acme[\s\S]*Creative Commons/);
+  const pages=frontPagesModel({words:w,titlePage:true,copyrightPage:true});
+  assert.deepEqual(pages[0].lines.filter(l=>l.cls==='g-front-author').map(l=>l.text),['Ann Lee','Bo Park']);
+  assert.ok(pages[1].lines.some(l=>l.text==='Authors: Ann Lee and Bo Park'));
 });

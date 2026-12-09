@@ -5,6 +5,8 @@
 // Nothing from the guide is ever written as markup. A tree holds tags, classes, attributes, words and style properties; each is checked here against a short list of what the
 // view uses, and the words and attribute values are escaped. Pure: a tree in, the text of the page out.
 
+import {rightsBadge,badgeAlt} from './front-pages.mjs';
+
 const TAGS=new Set(['p','h1','h2','h3','h4','div','span','img','br','table','tr','th','td','blockquote']);
 const VOID=new Set(['br','img']);
 const ATTRS=new Set(['alt','width','scope','aria-hidden','aria-label']);
@@ -144,6 +146,9 @@ p{margin:0 0 .6rem}
 .g-front-org{font-size:1.1rem;margin:0 0 2rem}
 h1.g-front-name,p.g-front-name{font-size:2.1rem;line-height:1.2;font-weight:700;margin:0 0 1rem;color:var(--shell)}
 .g-front-kind{font-size:1.25rem;margin:0 0 2rem}
+.g-front-kind:has(+ .g-front-author){margin-bottom:1rem}
+.g-front-author{font-size:1.1rem;margin:0 0 .3rem}
+.g-front-author:not(:has(+ .g-front-author)){margin-bottom:2rem}
 .g-front-copyright .g-front-first{font-weight:600;margin:0}
 .g-front-copyright p{margin:0 0 .4rem}
 .g-front-nameline{text-align:left;margin:3rem 0 0;padding-bottom:.2rem;border-bottom:1px solid var(--text)}
@@ -176,19 +181,27 @@ table.g-table img{max-width:100%;height:auto}
 export function frontPagesModel(front){
   if(!front?.words||(!front.titlePage&&!front.copyrightPage))return [];
   const w=front.words,pages=[];
-  const lines=list=>list.filter(l=>l.text).map(l=>({tag:l.tag||'p',cls:l.cls||'',text:String(l.text)}));
+  const lines=list=>list.filter(l=>l.text||l.src).map(l=>l.src?{tag:'img',cls:l.cls||'',text:'',src:l.src,alt:String(l.alt||'')}:{tag:l.tag||'p',cls:l.cls||'',text:String(l.text)});
   if(front.titlePage)pages.push({cls:'g-front g-front-title',label:'Title page',lines:lines([
-    {cls:'g-front-org',text:w.organization},{tag:front.titleHeading?'h1':'p',cls:'g-front-name',text:w.title},{cls:'g-front-kind',text:w.kind},{cls:'g-front-revised',text:w.revised},{cls:'g-front-nameline',text:front.nameLine?'Name:':''}])});
+    {cls:'g-front-org',text:w.organization},{tag:front.titleHeading?'h1':'p',cls:'g-front-name',text:w.title},{cls:'g-front-kind',text:w.kind},...(w.authors||[]).map(text=>({cls:'g-front-author',text})),{cls:'g-front-revised',text:w.revised},{cls:'g-front-nameline',text:front.nameLine?'Name:':''}])});
   if(front.copyrightPage){
     const rights=w.rights?.length?w.rights:(front.missingNote?[front.missingNote]:[]);
     pages.push({cls:'g-front g-front-copyright',label:'Copyright page',lines:lines([
-      {cls:'g-front-first',text:w.title},{text:w.kind},{text:w.organization},...rights.map(text=>({text})),{text:w.revised},{text:w.made}])});
+      {cls:'g-front-first',text:w.title},{text:w.kind},{text:w.authorsLine},{text:w.organization},...rightsWithBadge(w,rights),{text:w.revised},{text:w.made}])});
   }
   return pages;
 }
+// The copyright lines with the licence's badge after the copyright line (as in the Word file), a picture made here and never from what was typed.
+function rightsWithBadge(w,rights){
+  const out=rights.map(text=>({text})),b=w.badge?rightsBadge(w.badge):null;
+  if(!b)return out;
+  const at=w.copyrightLine&&rights[0]===w.copyrightLine?1:0;
+  out.splice(at,0,{cls:'g-front-badge',src:`data:image/png;base64,${b.png}`,alt:badgeAlt(w.badge)});
+  return out;
+}
 /** The same pages as markup, every word escaped. '' when neither page is chosen. */
 export function frontPagesHtml(front){
-  return frontPagesModel(front).map(p=>`<section class="${p.cls}" aria-label="${esc(p.label)}">${p.lines.map(l=>`<${l.tag}${l.cls?` class="${l.cls}"`:''}>${esc(l.text)}</${l.tag}>`).join('')}</section>`).join('\n');
+  return frontPagesModel(front).map(p=>`<section class="${p.cls}" aria-label="${esc(p.label)}">${p.lines.map(l=>l.tag==='img'?`<p class="g-front-badge-line"><img${l.cls?` class="${l.cls}"`:''} src="${l.src}" alt="${esc(l.alt)}" width="88" height="31"></p>`:`<${l.tag}${l.cls?` class="${l.cls}"`:''}>${esc(l.text)}</${l.tag}>`).join('')}</section>`).join('\n');
 }
 
 // A color as the grey a black-and-white printer makes of it (the usual weights of red, green and blue).

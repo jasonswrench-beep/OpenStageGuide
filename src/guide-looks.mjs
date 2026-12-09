@@ -9,12 +9,13 @@ import {resolveWorkbookBrand} from './workbook-presentation.mjs';
 import {textContrast} from './workbook-presentation.mjs';
 import {lookTheme,WORKBOOK_LOOKS} from './guide-workbook.mjs';
 import {styleDefinitions,NS} from './guide-styles.mjs';
+import {authorList,cleanRights} from './front-pages.mjs';
 
 // The workbook's five, and one more for designing E-Learning screen by screen: the Practice Lab's layout in a deep teal.
 export const STORYBOARD_LOOK=Object.freeze({id:'storyboard',name:'Storyboard',note:'Screen by screen, for E-Learning.',family:'practice-lab',accent:'#0B5D5D'});
 export const GUIDE_LOOKS=Object.freeze([...WORKBOOK_LOOKS,STORYBOARD_LOOK]);
 export const LOOK_PROPERTY='osg.look';
-export const DEFAULT_LOOK=Object.freeze({id:'clearline',accent:'',organization:'',header:false,copyright:'',revised:'',titlePage:false,copyrightPage:false});
+export const DEFAULT_LOOK=Object.freeze({id:'clearline',accent:'',organization:'',header:false,copyright:'',revised:'',titlePage:false,copyrightPage:false,authors:'',rights:'all-rights'});
 const HEX=/^#[0-9a-fA-F]{6}$/;
 const oneLine=(s,max)=>String(s??'').replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 
@@ -32,13 +33,16 @@ export function cleanLook(raw){
     revised:oneLine(r.revised,40),
     // A title page and a copyright page at the front of the guide's Word file and of the participant workbook (src/front-pages.mjs).
     titlePage:r.titlePage===true,
-    copyrightPage:r.copyrightPage===true
+    copyrightPage:r.copyrightPage===true,
+    // Who wrote it (one to a line) and the kind of copyright, for the two pages (asked for on 2026-12-09).
+    authors:authorList(r.authors).join('\n'),
+    rights:cleanRights(r.rights)
   };
 }
 export const parseLook=text=>{try{return cleanLook(JSON.parse(text));}catch{return cleanLook(null);}};
 // The stored look with the front pages' choices the Facilitator guide screen sent over it (a guide with no look of its own has nowhere to keep them).
-// Only those five choices are taken from `front`; everything is cleaned as a stored look is.
-export const FRONT_CHOICES=Object.freeze(['titlePage','copyrightPage','organization','copyright','revised']);
+// Only those choices are taken from `front`; everything is cleaned as a stored look is.
+export const FRONT_CHOICES=Object.freeze(['titlePage','copyrightPage','organization','copyright','revised','authors','rights']);
 export function lookWithFront(text,front){
   const base=parseLook(text);
   if(!front||typeof front!=='object'||Array.isArray(front))return base;

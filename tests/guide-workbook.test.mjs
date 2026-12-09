@@ -658,7 +658,8 @@ test('the copyright page says nothing about rights the guide has not stated, and
   const built=buildWorkbook(await sourceOf(a),{brand:{organizationName:'Bright Path'},front:{titlePage:false,copyrightPage:true,look:{organization:'Acme Learning'},date:FIXED_DAY}},xml);
   const ps=outParas(built.files).map(p=>p.text);
   assert.deepEqual(ps.slice(0,3),['Reframing conflict','Participant workbook','Name:'],'the plain cover stays when only the copyright page is on');
-  assert.deepEqual(ps.slice(4,ps.indexOf('Contents')).filter(Boolean),['Reframing conflict','Participant workbook','Bright Path','This copy was made on December 6, 2026.']);
+  // Nothing chosen is traditional copyright, held by the workbook's own organization.
+  assert.deepEqual(ps.slice(4,ps.indexOf('Contents')).filter(Boolean),['Reframing conflict','Participant workbook','Bright Path','© 2026 Bright Path','All rights reserved. No part of this work may be copied, shared or changed without written permission from the copyright holder.','This copy was made on December 6, 2026.']);
   assert.equal(sections(built.files).length,3,'the cover and the copyright page each end a section');
   assert.equal(leakCheck({files:built.files,facilitatorTexts:built.facilitatorTexts,allowedTexts:built.allowedTexts,expectedTitle:built.workbookTitle},{DOMParserClass:DOMParser}).passed,true);
 });
@@ -719,4 +720,18 @@ test('the print version takes the workbook\'s paper and colors, and refuses file
   const built=buildWorkbook(await sourceOf(a),{brand:{printMode:'grayscale',pageSize:'A4'}},xml);
   const {entries}=workbookEntries(built.files,xml);
   assert.equal(entries[0].text,'Reframing conflict','with no title page chosen, the plain cover is the first thing printed');
+});
+
+// The licence's badge on the workbook's copyright page (2026-12-09): the picture is in the file and the page points at it.
+test('a Creative Commons licence puts its badge on the workbook\'s copyright page, and traditional copyright puts none',async()=>{
+  const a=await richGuide();
+  const built=buildWorkbook(await sourceOf(a),{front:{titlePage:false,copyrightPage:true,look:{organization:'Acme Learning',rights:'cc-by-sa'},date:FIXED_DAY}},xml);
+  const badge=built.files.find(f=>f.name==='word/media/licence-badge.png');
+  assert.ok(badge?.base64?.length>1000,'the badge is a picture in the file');
+  const rels=built.files.find(f=>f.name==='word/_rels/document.xml.rels').text,doc=built.files.find(f=>f.name==='word/document.xml').text;
+  assert.match(rels,/Id="rIdCcBadge"[^>]*Target="media\/licence-badge\.png"/);
+  assert.match(doc,/descr="CC BY-SA 4\.0 \(Attribution-ShareAlike\) badge"[\s\S]*r:embed="rIdCcBadge"/);
+  assert.equal(leakCheck({files:built.files,facilitatorTexts:built.facilitatorTexts,allowedTexts:built.allowedTexts,expectedTitle:built.workbookTitle},{DOMParserClass:DOMParser}).passed,true);
+  const plain=buildWorkbook(await sourceOf(a),{front:{titlePage:false,copyrightPage:true,look:{organization:'Acme Learning'},date:FIXED_DAY}},xml);
+  assert.ok(!plain.files.some(f=>f.name==='word/media/licence-badge.png'),'traditional copyright has no badge');
 });

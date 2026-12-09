@@ -9,7 +9,7 @@ import {landscapeFlags} from './guide-forms.mjs';
 import {layoutParts,layoutBody,bodyWithLayoutRefs,withEvenAndOdd,SUMMARY_HEADING} from './guide-output-layout.mjs';
 import {layoutBlocks} from './guide-margin-layout.mjs';
 import {STYLE_NAMES} from './guide-styles.mjs';
-import {frontWords,licenceLines,titlePageXml,copyrightPageXml,FRONT_SECTION} from './front-pages.mjs';
+import {frontWords,licenceLines,titlePageXml,copyrightPageXml,FRONT_SECTION,rightsBadge,BADGE_RID} from './front-pages.mjs';
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const REL='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const CT={main:'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml',template:'application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml',settings:'application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml',fontTable:'application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml',font:'application/vnd.openxmlformats-officedocument.obfuscatedFont'};
@@ -66,7 +66,7 @@ export function bodyWithContents(entries,clean=x=>x){
 }
 
 // The note on the guide's copyright page when the guide states no rights: the guide is the author's own working copy, so it says where to state them.
-export const NO_RIGHTS_NOTE='No copyright line or licence is set for this guide. Type a copyright line under Appearance, or add a Licence and permissions page under Reference pages.';
+export const NO_RIGHTS_NOTE='No copyright holder is named for this guide. Type your organization, the authors or a copyright line under Appearance, or add a Licence and permissions page under Reference pages.';
 const FACILITATOR_GUIDE='Facilitator guide';
 /**
  * The opening pages of the guide's Word file, and the guide's paragraphs without what the title page now says. When the guide begins with its title
@@ -93,7 +93,7 @@ export function frontOfGuide(entries,{title='',titlePage=false,copyrightPage=fal
   const section=extra=>sectionBreak(`<w:sectPr><w:pgSz w:w="12240" w:h="15840"/>${PAGE_MARGINS}${extra}</w:sectPr>`);
   let xml='';
   if(titlePage)xml+=titlePageXml(words)+section(FRONT_SECTION.title);
-  if(copyrightPage)xml+=copyrightPageXml(words,{missingNote:NO_RIGHTS_NOTE})+section(FRONT_SECTION.copyright);
+  if(copyrightPage)xml+=copyrightPageXml(words,{missingNote:NO_RIGHTS_NOTE,badge:true})+section(FRONT_SECTION.copyright);
   return {xml,entries:rest,words};
 }
 
@@ -159,6 +159,8 @@ export async function docxFromPackage(pkgXml,JSZipClass,io,{template=false,entri
   // The title page and the copyright page the author turned on under Appearance (src/front-pages.mjs), each a section of its own before the guide.
   const opening=!template&&entries&&front?frontOfGuide(entries,{title,...front}):null;
   const kept=opening?opening.entries:entries;
+  // The licence's badge on the copyright page (a Creative Commons licence or CC0): its picture is a part of the file.
+  const badge=opening&&front.copyrightPage&&opening.words.badge?rightsBadge(opening.words.badge):null;
   const bodyOf=template?'':bodyWithLayoutRefs(layoutBody(withSection((opening?.xml??'')+(kept?bodyWithContents(layoutBlocks(kept,layout,io),xml=>cleanParagraphXml(xml,io).xml):/<w:body>([\s\S]*)<\/w:body>/.exec(docPart)?.[1]??'')),layout,{summaryHeading:SUMMARY_HEADING}),spec);
   onNamed?.(namedOnlyUsed(parts.find(p=>p.name==='/word/styles.xml')?.xml,bodyOf).map(f=>({family:f.family})));
   const zip=new JSZipClass();
@@ -202,6 +204,7 @@ export async function docxFromPackage(pkgXml,JSZipClass,io,{template=false,entri
       if(part.name==='/word/styles.xml'&&!template)xml=withContentsStyles(xml,bodyOf);
       if(part.name==='/word/_rels/document.xml.rels'&&!/settings\.xml/.test(xml))xml=xml.replace('</Relationships>',`<Relationship Id="rIdSettings" Type="${REL}/settings" Target="settings.xml"/></Relationships>`);
       if(part.name==='/word/_rels/document.xml.rels'&&spec?.rels.length)xml=xml.replace('</Relationships>',`${spec.rels.map(r=>`<Relationship Id="${r.id}" Type="${r.type}" Target="${r.target}"/>`).join('')}</Relationships>`);
+      if(part.name==='/word/_rels/document.xml.rels'&&badge)xml=xml.replace('</Relationships>',`<Relationship Id="${BADGE_RID}" Type="${REL}/image" Target="media/licence-badge.png"/></Relationships>`);
       if(part.name==='/word/settings.xml'&&spec?.evenOdd)xml=withEvenAndOdd(xml);
       if(part.name==='/word/_rels/document.xml.rels'&&embedded.length)xml=xml.replace('</Relationships>',`<Relationship Id="rIdFontTable" Type="${REL}/fontTable" Target="fontTable.xml"/></Relationships>`);
       // Black and white reaches the styles and the theme's colors too; the header and footer parts are written below.
@@ -215,6 +218,10 @@ export async function docxFromPackage(pkgXml,JSZipClass,io,{template=false,entri
       const ext=name.split('.').pop().toLowerCase();
       if(EXTENSIONS[ext])extensions.add(ext);
     }
+  }
+  if(badge){
+    if(!parts.some(p=>p.name==='/word/_rels/document.xml.rels'))throw new Error('The package has no relationships for the document, so the licence badge cannot be linked.');
+    put('word/media/licence-badge.png',badge.png,{base64:true});extensions.add('png');
   }
   // The header and footer parts the layout asks for, with their relationships and content types.
   for(const p of spec?.parts??[]){put(p.name.replace(/^\//,''),onPaper(p.xml,{gray:!!paper?.gray}));overrides.push([p.name,p.type]);}

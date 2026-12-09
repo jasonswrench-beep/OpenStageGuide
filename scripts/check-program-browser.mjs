@@ -106,8 +106,7 @@ try{
   const fr=page.frameLocator('#tools-frame');
   await fr.locator('#guide-start').waitFor({state:'visible',timeout:15000});
   ok((await page.locator('.bar-context-name').innerText())==='Reframing conflict','the navy bar names the open guide');
-  ok(await page.locator('#bar-buttons button').count()===3,'three buttons on the bar: Review guide, Update guide, Make workbook');
-  ok(await page.locator('#bar-buttons .primary').innerText().then(t=>/Make workbook/.test(t)),'Make workbook is the filled one');
+  ok(await page.locator('#bar-buttons button').count()===2&&await page.locator('#bar-buttons .primary').count()===0,'two buttons on the bar, Review guide and Update guide: the workbook and the facilitator guide are made from the Make menu');
   ok((await page.locator('#tools-frame').getAttribute('title'))==='Guide tools','the frame has a title');
   const frameDoc=page.frames().find(f=>f.url().includes('/program/tools'));
   ok(!!frameDoc&&!await frameDoc.evaluate(()=>!!document.querySelector('script[src*="appsforoffice"]')),'the tools page has no Office.js');
@@ -230,10 +229,10 @@ try{
   await openFromMenu('Check',/Review guide/);
   await fr.locator('#guide-review-heading',{hasText:/^Review guide$/}).waitFor({timeout:15000});
   ok((await fr.locator('#guide-review-heading').innerText())==='Review guide','and Review guide the guide\'s own');
-  await page.getByRole('button',{name:'Make workbook'}).click();
+  await openFromMenu('Make',/^Participant workbook/);
   await fr.locator('#guide-workbook-go').waitFor({state:'visible',timeout:10000});
   const [download]=await Promise.all([page.waitForEvent('download',{timeout:20000}),fr.locator('#guide-workbook-go').click()]);
-  ok(/\.docx$/.test(download.suggestedFilename()),'Make workbook downloads a Word file: '+download.suggestedFilename());
+  ok(/\.docx$/.test(download.suggestedFilename()),'Make > Participant workbook downloads a Word file: '+download.suggestedFilename());
   const downloaded=await download.path();
   ok(!!downloaded&&fs.statSync(downloaded).size>2000,'the downloaded workbook is a real file');
   ok(/downloaded/i.test(await fr.locator('#guide-workbook-ok').innerText().catch(()=>'')),'the tools say it was downloaded');
@@ -820,11 +819,18 @@ try{
   await kitTool('Make',/^Facilitator guide/);
   await ff.locator('#guide-facilitator-heading').waitFor({state:'visible',timeout:10000});
   ok(await ff.locator('#guide-fg-titlepage').isChecked()&&await ff.locator('#guide-fg-copyrightpage').isChecked()&&await ff.locator('#guide-fg-org').inputValue()==='Acme Training','the Facilitator guide screen shows the front page choices made under Appearance');
+  ok(await ff.locator('#guide-fg-rights option').count()===9&&await ff.locator('#guide-fg-rights').inputValue()==='all-rights','the kinds of copyright are offered, traditional © first and chosen unless another is: six Creative Commons licences, CC0 and public domain');
+  await ff.locator('#guide-fg-authors').fill('Ann Lee\nBo Park, editor');await ff.locator('#guide-fg-rights').selectOption('cc-by');
   await ff.locator('#guide-fg-page-a4').check();await ff.locator('#guide-fg-print-gray').check();await ff.locator('#guide-fg-format-word').check();
   const [fgWord]=await Promise.all([fpage.waitForEvent('download',{timeout:30000}),ff.locator('#guide-fg-go').click()]);
   const fgWordPath=path.join(RUN,'facilitator-a4.docx');await fgWord.saveAs(fgWordPath);
   const fgDoc=await (await JSZip.loadAsync(fs.readFileSync(fgWordPath))).file('word/document.xml').async('string');
   ok(/<w:pgSz w:w="11906" w:h="16838"/.test(fgDoc)&&!/<w:pgSz w:w="12240"/.test(fgDoc)&&/Acme Training/.test(fgDoc),'its Word file is on A4, every page of it, and opens with the front pages');
+  ok(/>Ann Lee<[\s\S]*>Bo Park, editor<[\s\S]*Authors: Ann Lee; Bo Park, editor[\s\S]*Creative Commons Attribution 4\.0 International License/.test(fgDoc),'the title page names the authors, and the copyright page the authors and the kind of copyright');
+  ok(!!(await JSZip.loadAsync(fs.readFileSync(fgWordPath))).file('word/media/licence-badge.png')&&/r:embed="rIdCcBadge"/.test(fgDoc),'and the licence badge is a picture on it');
+  await kitTool('Make',/^Appearance/);
+  ok(await ff.locator('#guide-look-authors').inputValue()==='Ann Lee\nBo Park, editor'&&await ff.locator('#guide-look-rights').inputValue()==='cc-by','and they are kept with the guide: Appearance shows them');
+  await kitTool('Make',/^Facilitator guide/);
   ok(/being made as a Word file, on A4, in black and white, with a title page and a copyright page/.test(await ff.locator('#guide-fg-note').innerText()),'the screen says what is being made');
   if(findEdge()){
     await ff.locator('#guide-fg-format-pdf').check();

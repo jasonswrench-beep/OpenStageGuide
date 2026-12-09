@@ -11,7 +11,7 @@ import {allCues,cueById} from './guide-cues.mjs';
 import {esc,para,run} from './guide-ooxml.mjs';
 import {landscapeFlags} from './guide-forms.mjs';
 import {layoutById,layoutPages,participantPlan} from './workbook-layouts.mjs';
-import {frontWords,licenceLines,titlePageXml,copyrightPageXml,FRONT_SECTION} from './front-pages.mjs';
+import {frontWords,licenceLines,titlePageXml,copyrightPageXml,FRONT_SECTION,rightsBadge,BADGE_RID} from './front-pages.mjs';
 
 // The looks the author can choose from: the five the product already has, each with a few words on what it is for.
 const LOOK_NOTES={clearline:'Spacious, one column.','editorial-study':'Reference style with serif headings.','practice-lab':'Numbered responses.','field-guide':'Step by step.','reflection-journal':'Prompt and response.'};
@@ -454,7 +454,10 @@ export function buildWorkbook(source,{familyId='clearline',brand={},lines=3,layo
     :[para(STYLE_IDS.guideTitle,run(title)),para(WORKBOOK_ONLY_STYLES.subtitle,run('Participant workbook')),nameLine,
       // The plain cover, when only the copyright page is chosen, ends its own section so the copyright page has a page to itself.
       ...(wantCopyright?[`<w:p><w:pPr>${sectPr(effective,{titlePg:true})}</w:pPr></w:p>`]:[])];
-  if(wantCopyright)pages.push(copyrightPageXml(words),`<w:p><w:pPr>${sectPr(effective,{front:FRONT_SECTION.copyright})}</w:pPr></w:p>`);
+  // The licence's badge: its picture joins the workbook's pictures under the name the copyright page points at.
+  const badge=wantCopyright&&words.badge?rightsBadge(words.badge):null;
+  if(badge){const name='word/media/licence-badge.png';mediaFor.set('licence-badge',{rid:BADGE_RID,name});media.push({name,base64:badge.png});}
+  if(wantCopyright)pages.push(copyrightPageXml(words,{badge:!!badge}),`<w:p><w:pPr>${sectPr(effective,{front:FRONT_SECTION.copyright})}</w:pPr></w:p>`);
   // After a front page's section break the contents is already on a new page, so it needs no page break of its own.
   pages.push(para('Heading1',run('Contents'),wantTitle||wantCopyright?'':'<w:pageBreakBefore/>'),toc||para(null,run('The contents will list the modules and lessons.')));
   append(pages.join(''));

@@ -443,6 +443,9 @@ dialog:has(.si-table) { width: min(900px, 96vw); max-width: 96vw; }
   .print-front .g-front-org { font-size: 14pt; margin: 0 0 24pt; }
   .print-front .g-front-name { font-size: 28pt; line-height: 1.2; font-weight: 700; margin: 0 0 12pt; }
   .print-front .g-front-kind { font-size: 16pt; margin: 0 0 24pt; }
+  .print-front .g-front-kind:has(+ .g-front-author) { margin-bottom: 12pt; }
+  .print-front .g-front-author { font-size: 13pt; margin: 0 0 4pt; }
+  .print-front .g-front-author:not(:has(+ .g-front-author)) { margin-bottom: 24pt; }
   .print-front .g-front-copyright p { margin: 0 0 5pt; }
   .print-front .g-front-copyright .g-front-first { font-weight: 600; margin: 0; }
 }

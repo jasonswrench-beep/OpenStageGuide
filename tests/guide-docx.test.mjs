@@ -248,10 +248,10 @@ test('the title page takes the guide\'s own title paragraph and its "Facilitator
   const doc=await frontDoc(a,{titlePage:true,copyrightPage:true,look:{organization:'Acme Learning',copyright:'© 2026 Acme Learning',revised:'1 December 2026'}});
   const ps=bodyParas(doc);
   assert.deepEqual(ps.slice(0,5),['Acme Learning','A guide','Facilitator guide','Revised 1 December 2026','']);
-  assert.deepEqual(ps.slice(5,11),['A guide','Facilitator guide','Acme Learning','© 2026 Acme Learning','Revised 1 December 2026','This copy was made on December 6, 2026.']);
+  assert.deepEqual(ps.slice(5,12),['A guide','Facilitator guide','Acme Learning','© 2026 Acme Learning','All rights reserved. No part of this work may be copied, shared or changed without written permission from the copyright holder.','Revised 1 December 2026','This copy was made on December 6, 2026.']);
   assert.equal(ps.filter(t=>t==='A guide').length,2,'the title is not written a third time: the guide\'s own title paragraph moved onto the title page');
   assert.equal(ps.filter(t=>t==='Facilitator guide').length,2);
-  assert.equal(ps[12],'Acknowledgements','the guide goes on after the copyright page');
+  assert.equal(ps[13],'Acknowledgements','the guide goes on after the copyright page');
   const s=Array.from(doc.getElementsByTagNameNS(W,'sectPr'));
   const v=x=>x.getElementsByTagNameNS(W,'vAlign')[0]?.getAttributeNS(W,'val');
   assert.deepEqual(s.slice(0,2).map(v),['center','bottom']);
