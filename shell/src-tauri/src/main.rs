@@ -98,9 +98,27 @@ fn is_release_page(url: &Url) -> bool {
         })
 }
 
-/// The license page of the training icons, which the About text and the tools name.
+/// The Creative Commons pages the program links to: the license page of the training icons (which the About text and the tools name), the
+/// pages of the licences a guide can choose for its copyright page, and the page and the policy the tools credit Creative Commons' words to.
+/// Each is one exact address; only the policy's "license" part may be named after a #.
 fn is_license_page(url: &Url) -> bool {
-    plain_https(url, "creativecommons.org") && url.path() == "/licenses/by-nc-sa/4.0/"
+    const PAGES: [&str; 9] = [
+        "/licenses/by/4.0/",
+        "/licenses/by-sa/4.0/",
+        "/licenses/by-nc/4.0/",
+        "/licenses/by-nc-sa/4.0/",
+        "/licenses/by-nd/4.0/",
+        "/licenses/by-nc-nd/4.0/",
+        "/publicdomain/zero/1.0/",
+        "/share-your-work/use-remix/cc-licenses/",
+        "/policies/",
+    ];
+    if url.path() == "/policies/" && url.fragment() == Some("license") {
+        let mut plain = url.clone();
+        plain.set_fragment(None);
+        return plain_https(&plain, "creativecommons.org");
+    }
+    plain_https(url, "creativecommons.org") && PAGES.contains(&url.path())
 }
 
 /// The pages outside the program that the window opens, and then in the person's own browser, never inside itself. Nothing else is, whatever a
@@ -477,13 +495,28 @@ mod tests {
             "https://github.com:8443/jasonswrench-beep/OpenStageGuide/releases",
             "https://user@github.com/jasonswrench-beep/OpenStageGuide/releases",
             "https://github.com.example/jasonswrench-beep/OpenStageGuide/releases",
-            "https://creativecommons.org/licenses/by/4.0/",
             "https://creativecommons.org/licenses/by-nc-sa/4.0/?x=1",
+            "https://creativecommons.org/licenses/by/3.0/",
+            "https://creativecommons.org/licenses/by/4.0/legalcode",
+            "https://creativecommons.org/policies/#other",
+            "https://creativecommons.org/policies/?x=1#license",
+            "https://creativecommons.org/donate",
+            "https://creativecommons.org.example/licenses/by/4.0/",
             "https://example.invalid/jasonswrench-beep/OpenStageGuide/releases",
         ] {
             assert!(!opens_in_browser(&url(no)), "{no}");
         }
         assert!(is_release_page(&url("https://github.com/jasonswrench-beep/OpenStageGuide/releases")));
+        // The links the tools give under the kind of copyright (2026-12-09): each licence, and the page and policy Creative Commons' words come from.
+        for yes in [
+            "https://creativecommons.org/licenses/by/4.0/",
+            "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+            "https://creativecommons.org/publicdomain/zero/1.0/",
+            "https://creativecommons.org/share-your-work/use-remix/cc-licenses/",
+            "https://creativecommons.org/policies/#license",
+        ] {
+            assert!(opens_in_browser(&url(yes)), "{yes}");
+        }
         assert!(!is_license_page(&url("https://github.com/jasonswrench-beep/OpenStageGuide/releases")));
     }
 }
