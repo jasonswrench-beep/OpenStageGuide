@@ -40,6 +40,7 @@
     },    "windows": {
       "webviewInstallMode": { "type": "embedBootstrapper" },
       "nsis": {
+        "installerHooks": "installer-hooks.nsh",
         "installMode": "currentUser",
         "languages": ["English"],
         "installerIcon": "icons/icon.ico",
